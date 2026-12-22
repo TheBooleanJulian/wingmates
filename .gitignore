@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.blend1
+.env*
+!.env.example
+desktop.ini
+art/board.html
