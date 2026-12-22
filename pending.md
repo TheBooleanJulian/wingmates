@@ -45,7 +45,7 @@
 - [x] Private rooms use the host's table; everyone rolls their own die
 - [x] English, Simplified and Traditional Chinese
 - [x] Bonus codes work for any player
-- [x] Apply `db/20261223150000_wingmates_shared_codes.sql` before deploying v1.1.0
+- [ ] Confirm `db/20261223150000_wingmates_shared_codes.sql` was applied (v1.1.0 is live and needs it to refuse a code used twice)
 - [ ] Have someone who reads Chinese well check the translations (`client/src/lang/zh-*.ts`): they were made with AI
 - [ ] Malay and Tamil
 
