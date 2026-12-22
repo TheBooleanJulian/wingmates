@@ -5,6 +5,12 @@ Idea by M7Cat. Spec: [docs/GDD.md](docs/GDD.md). Rulings the spec left open: [do
 
 **Status:** M2, playable against 1 to 3 bots in the browser. Online rooms are next (M3). Open items: [pending.md](pending.md).
 
+## Screenshots
+
+![Menu with the four plush characters on the board](docs/screenshots/menu.jpg)
+
+![A game in progress, camera low while planes move](docs/screenshots/game.jpg)
+
 ## What it does
 
 - Pick a character (Butter, Kaya, Taro or Lychee), a hat and wings; your choices are remembered in the browser

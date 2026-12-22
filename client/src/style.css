@@ -39,7 +39,7 @@ legend { padding: 0 0 5px; font-weight: 600; font-size: 13px; color: var(--ink-s
 #start { width: 100%; margin: 6px 0 10px; }
 details { font-size: 14px; } summary { cursor: pointer; font-weight: 600; padding: 6px 0; } details ul { margin: 4px 0; padding-left: 18px; } details li { margin-bottom: 4px; }
 kbd { font: 600 12px/1 ui-monospace, Consolas, monospace; padding: 2px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper-hi); }
-#menu footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 12px; color: var(--ink-soft); }
+#menu footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-top: 10px; font-size: 12px; color: var(--ink-soft); }
 
 /* Player chips sit in the corner nearest their hangar. */
 #hud { position: fixed; inset: 0; pointer-events: none; }
