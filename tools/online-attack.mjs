@@ -28,6 +28,7 @@ ok('a new wallet is empty', (await api('/api/wallet')).body.buttons===0);
 ok('nothing is free that has a price', (await api('/api/buy',{item:'hat:crown'})).body.result==='poor'&&(await api('/api/buy',{item:'hat:__proto__'})).body.result==='unknown');
 ok('odd requests refused', (await Promise.all([api('/api/buy','not json'),api('/api/buy',{item:7}),api('/api/solo/finish',{place:0}),api('/api/solo/finish',{place:'1'}),api('/api/buy','x'.repeat(5000))])).every(x=>x.status===400)&&(await api('/api/buy',undefined)).status===405);
 await api('/api/solo/start',{}); ok('a made-up quick win pays nothing', (await api('/api/solo/finish',{place:1})).body.result==='too-short'&&(await api('/api/solo/finish',{place:1})).body.result==='too-short');
+ok('guessing bonus codes gets limited', (await Promise.all(Array.from({length:14},(_,i)=>api('/api/redeem',{code:'GUESS'+i+'0'})))).filter(x=>x.status===429).length>=5);
 const w=open(); await w.ready; w.send({t:'join',name:'W',seat:0,outfit:{hat:'crown',scarf:'candy',wings:'honey',die:'gold'},wallet:key}); await sleep(900);
 ok('unpaid clothes come off', JSON.stringify(w.last('room').room.players[0].outfit)==='{"hat":"none","scarf":"none","wings":"cream","die":"ivory"}');
 ok('wallet keys and ids are never sent out', !/wallet|owned/.test(JSON.stringify(w.got))&&!JSON.stringify(w.got).includes(key)); w.send({t:'leave'});

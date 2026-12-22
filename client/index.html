@@ -5,8 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#5a3c28">
 <meta name="darkreader-lock"> <!-- Dark Reader: leave the felt colours alone -->
-<meta name="description" content="Aeroplane Chess with plush toys on a tabletop.">
+<meta name="description" content="Aeroplane Chess with plush toys on a tabletop. Play free in your browser, against bots, friends or whoever's around.">
 <title>Wingmates</title>
+<link rel="canonical" href="https://wingmates.thebooleanjulian.dev/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Wingmates">
+<meta property="og:description" content="Aeroplane Chess with plush toys. Play free in your browser.">
+<meta property="og:url" content="https://wingmates.thebooleanjulian.dev/">
+<meta property="og:image" content="https://wingmates.thebooleanjulian.dev/share.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Four plush animals in toy planes on an Aeroplane Chess board">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 16 16'%3E%3Crect x='-8' y='-8' width='16' height='16' rx='4' fill='%23d8a545'/%3E%3Cpath d='M0-6C1-6 1-4 1-2L6 2V3.5L1 2 .7 4.5 2 6H-2L-.7 4.5-1 2-6 3.5V2L-1-2C-1-4-1-6 0-6Z' fill='%23f3ead9'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./src/style.css">
 </head>
@@ -27,6 +38,7 @@
     <fieldset id="pick-item"><legend></legend><div class="options two"></div></fieldset>
     <p id="shop-note" role="status" hidden></p>
     <button id="buy" class="primary" hidden></button>
+    <form id="redeem" class="row"><input id="bonus" aria-label="Bonus code" placeholder="Bonus code" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false"><button>Use code</button></form>
   </section>
   <div id="setup">
   <fieldset id="pick-mode"><legend class="unseen">Play against</legend><div class="options two"></div></fieldset>
@@ -60,6 +72,13 @@
     </ul>
     <p>Every finished game earns Buttons: 100, 60, 40 or 25 by place, half that against bots only, and 100 extra for your first win of the day. Spend them on clothes, dice and tablecloths.</p>
     <p>Keys: <kbd>Space</kbd> rolls, <kbd>1</kbd> to <kbd>4</kbd> pick a plane. Click or tap the table to skip an animation.</p>
+  </details>
+  <details>
+    <summary>Credits and privacy</summary>
+    <p>Idea by M7Cat. Built by TheBooleanJulian. The rules are the traditional Aeroplane Chess (飞行棋).</p>
+    <p>Made with AI: the characters, board, 3D models, sounds and code were made with Claude, an AI model, directed and checked by people.</p>
+    <p>No account, ads or tracking. Your browser keeps your settings and a random key to your Buttons; clear its data and they're gone. Online, other players see your character and name.</p>
+    <p><a href="https://github.com/TheBooleanJulian/wingmates" target="_blank" rel="noopener">Source code</a> (AGPLv3), using <a href="https://threejs.org" target="_blank" rel="noopener">Three.js</a> (MIT).</p>
   </details>
   </div>
   <footer><span id="version"></span><span>Idea by M7Cat</span><span>Built by TheBooleanJulian</span></footer>

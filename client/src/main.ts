@@ -114,6 +114,12 @@ async function boot(): Promise<void> {
       menu.setWallet(purse.view);
       return result;
     },
+    redeem: async (code) => {
+      const r = await purse.redeem(code);
+      if (r.result === 'ok') sounds.play('buttons');
+      menu.setWallet(purse.view);
+      return r;
+    },
     startLocal: () => void startLocal(),
     queue: () => join({ queue: true }),
     join: (code) => join(code),

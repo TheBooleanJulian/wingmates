@@ -363,3 +363,15 @@ test('the same wallet cannot take two seats: it gets its first one back', () => 
   assert.equal(t.join('Ana again', 1, undefined, purse('w1')), a);
   assert.equal(t.d.players.length, 1);
 });
+
+test('pay that could not be delivered keeps an empty room alive for days, trying now and then', () => {
+  const t = duelWith('w1', 'w2');
+  finish(t.t, [t.ana, t.ben]);
+  t.t.say(t.ana, { t: 'leave' }); t.t.say(t.ben, { t: 'leave' });
+  t.t.pass(ONLINE.emptyRoom * 4);
+  assert.equal(t.t.d.owed.length, 2);
+  const next = t.t.wake()! - t.t.now;
+  assert.ok(next > 60_000 && next <= 10 * 60_000, `next try in ${next} ms`);
+  t.t.d.owed = [];
+  assert.ok(t.t.wake()! <= t.t.now, 'once paid it can go');
+});

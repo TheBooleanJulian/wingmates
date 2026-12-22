@@ -25,6 +25,7 @@
     "shared",
     "server/room.ts",
     "server/wallet.ts",
+    "server/store.ts",
     "tests",
     "tools",
     "client/src",

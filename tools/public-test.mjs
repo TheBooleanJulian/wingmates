@@ -1,10 +1,11 @@
 // The M4 proof: two browsers meet in public games, earn Buttons, buy something, and see each other wear it.
 //   node tools/public-test.mjs http://127.0.0.1:8787 12     (address, speed; the server needs the same PACE)
+// BONUS=CODE1,CODE2 also tries a bonus code in each browser (add rows to wingmates.codes first).
 // Add "once" to stop after one paid game, for a real-speed check of the live site.
 import { browser, sleep } from './browser.mjs';
 
 const [base = 'http://127.0.0.1:8787', speed = '12', once] = process.argv.slice(2);
-const at = 9900 + Math.floor(Math.random() * 300), slow = Math.max(60, 1500 / speed) * 1000;
+const at = 9900 + Math.floor(Math.random() * 300), slow = Math.max(120, 1500 / speed) * 1000;
 const [ana, ben] = await Promise.all([browser(base, 'Ana', at, [1280, 720]), browser(base, 'Ben', at + 300, [390, 698])]);
 const both = (fn) => Promise.all([ana, ben].map(fn));
 let failed = false;
@@ -40,6 +41,14 @@ async function finish() {
 try {
   await both((b) => b.open(`/?test&auto&speed=${speed}`));
   await both((b) => b.ev(`document.querySelector('#purse .sound').click()`));
+  const bonus = process.env.BONUS?.split(',') ?? [];
+  for (const [i, b] of bonus.length ? [ana, ben].entries() : []) {
+    const use = (text) => b.ev(`${$} $('#bonus').value = '${text}'; $('#redeem button').click(); for (let i = 0; i < 60 && ($('#shop-note').hidden || $('#redeem button').disabled); i++) await new Promise((r) => setTimeout(r, 50)); return $('#shop-note').textContent`);
+    await b.ev(`document.querySelector('#dress').click()`);
+    const said = [await use('NOTACODE'), await use(` ${bonus[i].toLowerCase()} `), await use(bonus[i])];
+    ok(`${b.name}: a wrong code, a good one, the same again`, /doesn't work/.test(said[0]) && /^\+/.test(said[1]) && /already/.test(said[2]), said.join(' / '));
+    await b.ev(`document.querySelector('#dress').click()`);
+  }
   let rich = null, games = 0;
   await publicGame(++games);
   for (;;) {

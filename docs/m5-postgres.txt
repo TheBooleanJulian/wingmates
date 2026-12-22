@@ -1,0 +1,23 @@
+Public games and purchases with wallets in a local Postgres, at 25 times normal speed, 2026-12-23.
+
+ok   Ana: a wrong code, a good one, the same again: That code doesn't work. It may be mistyped, used up or expired. / +300 Buttons! / You've already used that code.
+ok   Ben: a wrong code, a good one, the same again: That code doesn't work. It may be mistyped, used up or expired. / +150 Buttons! / You've already used that code.
+ok   game 1: the queue put both in one room: 95JGHS 95JGHS
+ok   four seats, given names, bots marked as bots: You, Cosy Koala, Normal bot, Normal bot
+     finished at 66 s, step 821, stalls 0
+ok   Ana came 4 and got 25: +25 Buttons. You have 325.
+ok   Ben came 1 and got 200: +200 Buttons, with your first win of the day. You have 350.
+ok   Ana bought a hat for 150: 325 to 175
+ok   game 2: the queue put both in one room: UQ5S3S UQ5S3S
+ok   four seats, given names, bots marked as bots: You, Sleepy Koala, Normal bot, Normal bot
+ok   Ben sees Ana wearing it in the next public game: seat 0, bought for 0, wears beanie
+     finished at 109 s, step 573, stalls 0
+ok   Ana came 3 and got 40: +40 Buttons. You have 215.
+ok   Ben came 1 and got 100: +100 Buttons. You have 450.
+ok   Ana: four purchases at once stay within 215: ok poor poor poor, 65 left
+ok   Ben: four purchases at once stay within 450: ok poor ok poor, 100 left
+ok   every sound of a game was played: {"home":21,"tap":6,"buttons":2,"turn":198,"roll":764,"fly":276,"land":283,"hop":701,"bonk":55,"win":2}
+ok   returning to a finished public game leads to the menu
+ok   no page errors
+PASSED
+exit 0

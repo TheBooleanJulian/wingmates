@@ -35,7 +35,9 @@ for (const [w, h] of [[320, 568], [360, 640], [390, 698], [412, 915], [844, 390]
     wingmates.menu.setWallet({ buttons: 12345, owned: [], firstWinReady: true });
     $('#dress').click();
     for (const tab of ['week', 'hat', 'scarf', 'wings', 'die', 'table']) { $('#pick-kind input[value=' + tab + ']').click(); $('#pick-item label:last-child input').click(); menuFits('wardrobe ' + tab); }
+    $('#shop-note').hidden = false; $('#shop-note').textContent = "That code doesn't work. It may be mistyped, used up or expired."; menuFits('code note');
     $('#dress').click();
+    document.querySelectorAll('details').forEach((d) => { d.open = true; }); menuFits('credits'); document.querySelectorAll('details').forEach((d) => { d.open = false; });
     void wingmates.start();
     await new Promise((r) => setTimeout(r, 2500));
     const W = 'WWWWWWWWWWWWWWWW', status = $('#status'), panel = $('#controls'), actions = $('#actions'), quit = $('#tools');

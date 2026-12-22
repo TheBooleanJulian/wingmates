@@ -1,4 +1,4 @@
-// A player's Buttons and what they've bought. Plain functions on plain data, so it can be tested without Cloudflare.
+// A player's Buttons and what they've bought. Plain functions on plain data, so it can be tested without a database. store.ts keeps it.
 import { FIRST_WIN, owns, payFor, priceOf, type Paid, type WalletView } from '../shared/shop.ts';
 
 export interface Wallet {
@@ -6,31 +6,22 @@ export interface Wallet {
   owned: string[];
   /** Day number of the last first-win bonus. */
   winDay: number;
-  /** Recent games already paid, so a retry can't pay twice. */
-  receipts: string[];
   solo: { startedAt: number | null; day: number; games: number };
 }
 
-export const newWallet = (): Wallet => ({ buttons: 0, owned: [], winDay: -1, receipts: [], solo: { startedAt: null, day: -1, games: 0 } });
+export const newWallet = (): Wallet => ({ buttons: 0, owned: [], winDay: -1, solo: { startedAt: null, day: -1, games: 0 } });
 
 /** Days turn over at midnight in Singapore. */
 const dayOf = (now: number) => Math.floor((now + 8 * 3600_000) / 86_400_000);
 
 export const viewOf = (w: Wallet, now: number): WalletView => ({ buttons: w.buttons, owned: w.owned, firstWinReady: w.winDay !== dayOf(now) });
 
-function pay(w: Wallet, place: number, againstPeople: boolean, now: number): Paid {
+export function pay(w: Wallet, place: number, againstPeople: boolean, now: number): Paid {
   const firstWin = place === 1 && w.winDay !== dayOf(now) ? FIRST_WIN : 0;
   if (firstWin) w.winDay = dayOf(now);
   const amount = payFor(place, againstPeople);
   w.buttons += amount + firstWin;
   return { place, pay: amount, firstWin, buttons: w.buttons };
-}
-
-/** Pays for an online game once, however often it's asked. Null if it was already paid. */
-export function award(w: Wallet, receipt: string, place: number, againstPeople: boolean, now: number): Paid | null {
-  if (w.receipts.includes(receipt)) return null;
-  w.receipts = [...w.receipts.slice(-29), receipt];
-  return pay(w, place, againstPeople, now);
 }
 
 export function buy(w: Wallet, id: string): 'ok' | 'unknown' | 'owned' | 'poor' {

@@ -44,6 +44,13 @@ export class Purse {
     return r.result;
   }
 
+  async redeem(code: string): Promise<{ result: 'ok' | 'used' | 'unknown' | 'unreachable'; added: number }> {
+    const before = this.view?.buttons ?? 0;
+    const r = await this.call<{ result: 'ok' | 'used' | 'unknown'; buttons?: number }>('/api/redeem', { code });
+    if (r?.result === 'ok') await this.refresh();
+    return { result: r?.result ?? 'unreachable', added: (this.view?.buttons ?? 0) - before };
+  }
+
   soloStart(): void {
     void this.call('/api/solo/start', {});
   }
