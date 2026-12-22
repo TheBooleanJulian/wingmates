@@ -1,0 +1,10 @@
+Two headless browsers (desktop and phone size) and one bot, on https://wingmates.thebooleanjulian.dev at normal speed, 2026-12-22.
+Both players were on one computer in Singapore, played automatically.
+
+after the drop: {"socket":1,"seq":43,"stats":1,"link":true} Ana sees step 43
+dropped at step 43, refreshed later, back at step 73, seat 1
+Ana: ping median 13 ms, worst 3464 ms (135); click to answer median 13 ms, p95 66 ms (167); desyncs 0; stalls 0; toys off by 0.000; last step 505
+Ben: ping median 12 ms, worst 4451 ms (127); click to answer median 12 ms, p95 189 ms (148); desyncs 0; stalls 0; toys off by 0.000; last step 505
+506 steps seen by both browsers, 0 differ; same placings: true; 668 s
+page errors and warnings: 0 []
+PASSED
