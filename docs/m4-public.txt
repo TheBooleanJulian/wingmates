@@ -29,3 +29,13 @@ ok   returning to a finished public game leads to the menu
 ok   no page errors
 PASSED
 exit 0
+
+One public game on https://wingmates.thebooleanjulian.dev at normal speed, 2026-12-22:
+
+ok   game 1: the queue put both in one room: 7JUYDK 7JUYDK
+ok   four seats, given names, bots marked as bots: Breezy Hedgehog, You, Normal bot, Normal bot
+     finished at 856 s, step 617, stalls 0
+ok   Ana came 3 and got 40: +40 Buttons. You have 40.
+ok   Ben came 2 and got 60: +60 Buttons. You have 60.
+ok   no page errors
+PASSED
