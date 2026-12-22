@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   // The game (dist/) plus online rooms: one Durable Object per room, one for the public queue, and one per visitor address
-  // that limits attempts. Wallets are in the shared Supabase project (schema wingmates, thebooleanjulian-db); WALLETS only holds ones not moved yet. Deploy with `npm run deploy` (needs Node 22.19 or newer).
+  // that limits attempts. Wallets are in the shared Supabase project (schema wingmates, thebooleanjulian-db); WALLETS only holds ones not moved yet. Deploy with `npm run deploy` or plain `npx wrangler deploy` (Workers Builds does this), both build dist/ via build.command (needs Node 22.19 or newer).
   "name": "wingmates",
   "account_id": "c580c4403524273d1bece674117472dd", // pinned so a deploy never lands in another account
   "main": "server/index.ts",
@@ -10,6 +10,7 @@
   "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "185726ede1d04bc3b318e8d54885dde3", "localConnectionString": "postgres://wingmates_app:local@127.0.0.1:54331/wingmates" }],
   "workers_dev": false,
   "preview_urls": false,
+  "build": { "command": "npm run build" }, // runs before assets are read, so `npx wrangler deploy` works without `npm run build` first
   "assets": { "directory": "./dist", "run_worker_first": ["/api/*"] },
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomObject" }, { "name": "DOORS", "class_name": "DoorObject" },
     { "name": "QUEUE", "class_name": "QueueObject" }, { "name": "WALLETS", "class_name": "WalletObject" }] },
