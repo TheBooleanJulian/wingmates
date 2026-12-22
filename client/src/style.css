@@ -1,0 +1,89 @@
+/* Wingmates has its own look (themed tier in tbj-brand): felt patches, cream paper, toy colours. */
+:root {
+  --paper: #f3ead9; --paper-hi: #fbf6ec; --ink: #45372a; --ink-soft: #6f5d4b; --line: #a58f76;
+  --seat: #d8a545; --seat-deep: #9a6f1f; --seat-tint: #efd9a6;
+  --gap: 12px; --edge: max(16px, env(safe-area-inset-left));
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #5a3c28; }
+body { color: var(--ink); font: 400 15px/1.45 "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; }
+#loading { position: fixed; inset: 0; display: grid; place-content: center; margin: 0; padding: 24px; color: var(--paper); font-size: 18px; text-align: center; }
+body:not([data-screen="loading"]) #loading { display: none; }
+
+/* A felt patch: cream cloth with a running stitch just inside the edge. */
+.patch { background: var(--paper); border-radius: 22px; box-shadow: 0 2px 0 #d9c9ae, 0 14px 34px rgb(40 22 8 / .38); outline: 2px dashed var(--line); outline-offset: -9px; }
+
+button { font: 600 15px/1.2 inherit; font-family: inherit; color: var(--ink); background: var(--paper-hi); border: 1.5px solid var(--line); border-radius: 12px; min-height: 44px; padding: 8px 14px; cursor: pointer; }
+button:hover { background: #fff; }
+button:active { translate: 0 1px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.primary { background: var(--ink); color: var(--paper-hi); border-color: var(--ink); font-size: 17px; min-height: 52px; }
+.primary:hover { background: #5b4937; }
+
+#menu { position: fixed; left: var(--edge); top: 50%; translate: 0 -50%; width: 392px; max-height: calc(100dvh - 32px); overflow-y: auto; padding: 28px 30px 22px; scrollbar-width: thin; }
+#menu h1 { margin: 0; }
+#menu h1 svg { display: block; width: 100%; height: auto; }
+.lede { margin: 6px 0 14px; color: var(--ink-soft); }
+fieldset { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
+legend { padding: 0 0 5px; font-weight: 600; font-size: 13px; color: var(--ink-soft); }
+.options { display: grid; gap: 6px; }
+.two { grid-template-columns: repeat(2, 1fr); } .three { grid-template-columns: repeat(3, 1fr); } .four { grid-template-columns: repeat(4, 1fr); }
+.options label { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 4px 6px; border: 1.5px solid var(--line); border-radius: 11px; background: var(--paper-hi); font-weight: 500; font-size: 14px; text-align: center; cursor: pointer; }
+.options input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.options label:has(:checked) { background: var(--tint, var(--seat-tint)); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 600; }
+.options label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+.swatch { width: 13px; height: 13px; border-radius: 50%; background: var(--c); border: 1px solid rgb(0 0 0 / .3); flex: none; }
+#start { width: 100%; margin: 6px 0 10px; }
+details { font-size: 14px; } summary { cursor: pointer; font-weight: 600; padding: 6px 0; } details ul { margin: 4px 0; padding-left: 18px; } details li { margin-bottom: 4px; }
+kbd { font: 600 12px/1 ui-monospace, Consolas, monospace; padding: 2px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper-hi); }
+#menu footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 12px; color: var(--ink-soft); }
+
+/* Player chips sit in the corner nearest their hangar. */
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#hud > *, #controls * { pointer-events: auto; }
+#players { list-style: none; margin: 0; padding: 0; pointer-events: none; }
+.chip { position: absolute; width: 172px; padding: 10px 14px; border-radius: 16px; background: var(--paper); border: 3px solid var(--seat); opacity: .86; transition: opacity .2s, box-shadow .2s; }
+.chip.active { opacity: 1; box-shadow: 0 0 0 4px var(--seat-deep), 0 8px 22px rgb(40 22 8 / .4); }
+.chip b { display: block; font-size: 16px; line-height: 1.2; } .chip small { color: var(--ink-soft); font-size: 13px; }
+.planes { display: flex; gap: 5px; margin-top: 6px; }
+.planes i { width: 24px; height: 9px; border-radius: 5px; background: #ddcfb8; overflow: hidden; } .planes i::after { content: ""; display: block; height: 100%; width: var(--done); background: var(--seat-deep); transition: width .3s; }
+.chip[data-seat="0"] { left: var(--edge); bottom: 16px; } .chip[data-seat="1"] { left: var(--edge); top: 16px; }
+.chip[data-seat="2"] { right: var(--edge); top: 16px; } .chip[data-seat="3"] { right: var(--edge); bottom: 16px; }
+#quit { position: absolute; left: var(--edge); top: 50%; translate: 0 -50%; }
+.quiet { background: var(--paper); }
+#controls { position: absolute; right: var(--edge); top: 50%; translate: 0 -50%; width: 232px; padding: 22px 20px; }
+#status { margin: 0 0 12px; font-size: 16px; font-weight: 500; min-height: 2.9em; text-wrap: balance; }
+#actions { display: grid; gap: 8px; min-height: 52px; }
+/* Nothing to press: shrink to a caption so the board stays visible. */
+@media (min-aspect-ratio: 1/1) {
+  #controls:has(#actions:empty) { padding: 16px 20px; opacity: .92; } #controls:has(#actions:empty) #status { margin: 0; min-height: 0; } #actions:empty { display: none; }
+}
+#actions button { display: flex; justify-content: space-between; align-items: center; gap: 8px; } #actions .primary { justify-content: center; }
+
+dialog { border: 0; margin: auto; padding: 30px 34px; width: min(400px, calc(100vw - 32px)); color: inherit; }
+dialog::backdrop { background: rgb(40 22 8 / .3); }
+#results h2 { margin: 0 0 12px; font-size: 26px; line-height: 1.15; }
+#results ol { margin: 0 0 18px; padding-left: 24px; font-size: 16px; } #results li { padding: 3px 0; } #results li small { color: var(--ink-soft); font-size: 14px; }
+.row { display: flex; gap: 10px; } .row .primary { flex: 1; }
+
+/* Upright phones: chips above and below the board, controls along the bottom. */
+@media (max-aspect-ratio: 1/1) {
+  :root { --edge: max(10px, env(safe-area-inset-left)); }
+  #menu { inset: auto 10px max(10px, env(safe-area-inset-bottom)); width: auto; max-width: 520px; margin: auto; translate: 0 0; max-height: 60dvh; padding: 24px 24px 18px; }
+  #start { position: sticky; bottom: 0; box-shadow: 0 0 0 6px var(--paper); z-index: 1; }
+  #menu h1 svg { width: 72%; } .lede { margin: 4px 0 10px; }
+  .chip { width: calc(50% - 16px); max-width: 220px; padding: 7px 11px; }
+  .chip[data-seat="1"], .chip[data-seat="2"] { top: max(10px, env(safe-area-inset-top)); }
+  .chip[data-seat="0"], .chip[data-seat="3"] { bottom: calc(148px + env(safe-area-inset-bottom)); }
+  .planes i { flex: 1; width: auto; }
+  #controls { inset: auto 10px max(10px, env(safe-area-inset-bottom)); width: auto; translate: 0 0; padding: 16px 20px; height: 126px; }
+  #status { margin-bottom: 8px; min-height: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 70px; }
+  #actions { grid-auto-flow: column; grid-auto-columns: 1fr; } #actions button { padding: 6px 8px; justify-content: center; font-size: 14px; } #actions .primary { font-size: 17px; } #actions kbd { display: none; }
+  #quit { left: auto; right: 24px; top: auto; bottom: calc(94px + env(safe-area-inset-bottom)); translate: 0 0; min-height: 34px; padding: 4px 12px; z-index: 1; font-size: 13px; }
+}
+@media (max-height: 760px) and (min-aspect-ratio: 1/1) { #menu { padding: 20px 26px 16px; } fieldset { margin-bottom: 8px; } .options label { min-height: 34px; } .lede { margin: 2px 0 8px; } }
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) { .chip { width: 140px; padding: 6px 10px; } #controls { width: 172px; padding: 16px 14px; } #status { font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

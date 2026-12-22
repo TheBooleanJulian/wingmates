@@ -1,0 +1,295 @@
+// The table: renderer, light, board, die, markers, confetti and the camera.
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import layout from '../../art/layout.json';
+import { stepPoint, type Point, type Seat } from '../../engine/index.ts';
+import { COLOURS, PAPER } from './roster.ts';
+import { CAMERA } from './timing.ts';
+
+/** Board point (y up the board) to world space (y up off the table). */
+export const world = (p: Point, y = 0) => new THREE.Vector3(p.x, y, -p.y);
+
+const HALF = layout.half;
+const rad = THREE.MathUtils.degToRad;
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+export type View = 'menu' | 'over' | 'low';
+
+export class Stage {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(30, 1, 0.5, 140);
+  readonly die = new Die();
+  view: View = 'menu';
+  /** What the low camera leans towards. */
+  readonly focus = new THREE.Vector3();
+  closeUp = CAMERA.closeUp;
+  /** World x of the character the menu camera favours. */
+  menuX = 0;
+  private now = { elev: 14, zoom: 1, menu: 1, target: new THREE.Vector3() };
+  private rings: THREE.Mesh[] = [];
+  private confetti: Confetti;
+  private haze = new THREE.Fog('#6b4a33');
+  private pixelRatio = Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.5 : 2);
+  private slow = 0;
+
+  constructor(canvas: HTMLCanvasElement) {
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFShadowMap;
+    r.toneMapping = THREE.NeutralToneMapping;
+    r.setPixelRatio(this.pixelRatio);
+
+    const pmrem = new THREE.PMREMGenerator(r);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.38;
+    this.scene.background = new THREE.Color('#6b4a33');
+    this.scene.fog = this.haze;
+
+    const sun = new THREE.DirectionalLight('#ffe9d2', 2.05);
+    sun.position.set(-11, 17, 7);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 5, far: 40 });
+    sun.shadow.normalBias = 0.03;
+    sun.shadow.radius = 5;
+    this.scene.add(sun, new THREE.HemisphereLight('#e4ecff', '#a77b55', 0.5), this.die.group);
+    this.confetti = new Confetti(this.scene);
+    addEventListener('resize', () => this.resize());
+    this.resize();
+  }
+
+  async load(base: string): Promise<void> {
+    const loader = new THREE.TextureLoader();
+    const [board, wood] = await Promise.all([loader.loadAsync(`${base}board.png`), loader.loadAsync(`${base}wood.jpg`)]);
+    for (const t of [board, wood]) {
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    }
+    const slab = new THREE.Mesh(new RoundedBoxGeometry(2 * HALF, 0.26, 2 * HALF, 4, 0.06), new THREE.MeshStandardMaterial({ color: PAPER, roughness: 0.7 }));
+    slab.position.y = -0.132;
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(2 * HALF - 0.08, 2 * HALF - 0.08), new THREE.MeshStandardMaterial({ map: board, roughness: 0.7 }));
+    face.rotation.x = -Math.PI / 2;
+    const table = new THREE.Mesh(new THREE.PlaneGeometry(84, 84), new THREE.MeshStandardMaterial({ map: wood, roughness: 0.55 }));
+    table.rotation.x = -Math.PI / 2;
+    table.position.y = -0.27;
+    for (const m of [slab, face, table]) m.receiveShadow = true;
+    slab.castShadow = true;
+    this.scene.add(slab, face, table);
+  }
+
+  private resize(): void {
+    const { innerWidth: w, innerHeight: h } = window;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+  }
+
+  /** Rings under planes that may move, or one on the cell a plane would reach. */
+  showRings(spots: { at: THREE.Vector3; seat: Seat; solid?: boolean }[]): void {
+    for (const r of this.rings) {
+      this.scene.remove(r);
+      r.geometry.dispose();
+      (r.material as THREE.Material).dispose();
+    }
+    this.rings = spots.map(({ at, seat, solid }) => {
+      const ring = new THREE.Mesh(
+        solid ? new THREE.CircleGeometry(0.5, 40) : new THREE.RingGeometry(0.56, 0.7, 48),
+        new THREE.MeshBasicMaterial({ color: COLOURS[seat]!.deep, transparent: true, opacity: solid ? 0.5 : 0.95, depthWrite: false }),
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.copy(at).setY(0.012);
+      this.scene.add(ring);
+      return ring;
+    });
+  }
+
+  celebrate(at: THREE.Vector3): void {
+    if (!still.matches) this.confetti.burst(at);
+  }
+
+  snap(): void {
+    this.moveCamera(60);
+  }
+
+  /** `dt` in seconds. */
+  render(dt: number, time: number): void {
+    this.moveCamera(dt);
+    const pulse = 1 + 0.07 * Math.sin(time * 5);
+    for (const r of this.rings) r.scale.setScalar(pulse);
+    this.confetti.update(dt);
+    this.renderer.render(this.scene, this.camera);
+    // Drop resolution once if the device clearly can't keep up.
+    this.slow = dt > 0.03 && dt < 0.25 ? this.slow + 1 : Math.max(0, this.slow - 2);
+    if (this.slow > 90 && this.pixelRatio > 1) {
+      this.pixelRatio = Math.max(1, this.pixelRatio - 0.5);
+      this.renderer.setPixelRatio(this.pixelRatio);
+      this.resize();
+      this.slow = 0;
+    }
+  }
+
+  private moveCamera(dt: number): void {
+    const view = this.view === 'low' && still.matches ? 'over' : this.view; // no swooping for reduced motion
+    const low = view === 'low';
+    const k = 1 - Math.exp(-dt / CAMERA.swing);
+    const n = this.now;
+    n.menu += ((view === 'menu' ? 1 : 0) - n.menu) * k;
+    n.elev += ((view === 'menu' ? 14 : low ? CAMERA.low : CAMERA.over) - n.elev) * k;
+    n.zoom += ((low ? this.closeUp : 1) - n.zoom) * k;
+    n.target.lerp(low ? this.focus.clone().multiplyScalar(CAMERA.lean) : new THREE.Vector3(), k);
+
+    const cam = this.camera;
+    const portrait = cam.aspect < 1;
+    const back = new THREE.Vector3(0, Math.sin(rad(n.elev)), Math.cos(rad(n.elev)));
+    const aim = (target: THREE.Vector3, dist: number) => {
+      cam.position.copy(target).addScaledVector(back, dist);
+      cam.lookAt(target);
+      cam.updateMatrixWorld();
+      cam.updateProjectionMatrix();
+    };
+
+    // Closest distance at which the whole board fits, leaving room for the player chips when upright.
+    const limitX = portrait ? 0.97 : 0.9, limitY = portrait ? 0.6 : 0.95;
+    let lo = 8, hi = 110, mid = 0;
+    const span = () => {
+      let x = 0, top = -9, bottom = 9;
+      for (const [cx, cz] of [[-HALF, -HALF], [HALF, -HALF], [-HALF, HALF], [HALF, HALF]] as const) {
+        const p = new THREE.Vector3(cx, cz < 0 ? 0.7 * Math.cos(rad(n.elev)) : 0, cz).project(cam);
+        x = Math.max(x, Math.abs(p.x));
+        top = Math.max(top, p.y);
+        bottom = Math.min(bottom, p.y);
+      }
+      return { x, half: (top - bottom) / 2, centre: (top + bottom) / 2 };
+    };
+    const origin = new THREE.Vector3();
+    for (let i = 0; i < 14; i++) {
+      mid = (lo + hi) / 2;
+      aim(origin, mid);
+      const s = span();
+      if (s.x > limitX || s.half > limitY) lo = mid; else hi = mid;
+    }
+    const shift = span().centre - (portrait ? 0.17 : 0); // upright, the gap between the chips is above centre
+
+    // The menu looks at the line-up instead of the board.
+    const m = n.menu;
+    const menuTarget = new THREE.Vector3(portrait ? this.menuX * 0.85 : -1.7, portrait ? -1.75 : 0.75, 5.2);
+    const target = n.target.clone().lerp(menuTarget, m);
+    aim(target, THREE.MathUtils.lerp(mid * n.zoom, portrait ? 15 : 13.5, m));
+    // Haze starts well past the board however far back the camera sits (upright phones sit far back).
+    const away = cam.position.distanceTo(target);
+    this.haze.near = away + 13;
+    this.haze.far = away + 48;
+    // Shift the lens, not the camera, to centre the board without changing its perspective.
+    cam.projectionMatrix.elements[9]! += shift * (1 - m) * n.zoom;
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  }
+}
+
+/** Rotations that put each face on top. */
+const FACE_UP: Record<number, THREE.Euler> = {
+  1: new THREE.Euler(0, 0, 0), 6: new THREE.Euler(Math.PI, 0, 0),
+  2: new THREE.Euler(-Math.PI / 2, 0, 0), 5: new THREE.Euler(Math.PI / 2, 0, 0),
+  3: new THREE.Euler(0, 0, Math.PI / 2), 4: new THREE.Euler(0, 0, -Math.PI / 2),
+};
+const PIPS: Record<number, [number, number][]> = {
+  1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, 1], [-1, 1], [1, -1]],
+  5: [[-1, -1], [1, 1], [-1, 1], [1, -1], [0, 0]], 6: [[-1, -1], [-1, 0], [-1, 1], [1, -1], [1, 0], [1, 1]],
+};
+
+export class Die {
+  readonly group = new THREE.Group();
+  static readonly SIZE = 0.95;
+
+  constructor() {
+    const s = Die.SIZE;
+    const cube = new THREE.Mesh(new RoundedBoxGeometry(s, s, s, 5, 0.17), new THREE.MeshStandardMaterial({ color: '#fbf4e6', roughness: 0.35 }));
+    cube.castShadow = true;
+    this.group.add(cube);
+    const pip = new THREE.MeshStandardMaterial({ color: '#8f423f', roughness: 0.5 });
+    for (const [face, spots] of Object.entries(PIPS)) {
+      const holder = new THREE.Group();
+      holder.quaternion.setFromEuler(FACE_UP[Number(face)]!).invert();
+      for (const [x, z] of spots) {
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(face === '1' ? 0.13 : 0.088, 16, 10).scale(1, 0.12, 1), pip);
+        dot.position.set(x * 0.23, s / 2, z * 0.23);
+        holder.add(dot);
+      }
+      this.group.add(holder);
+    }
+    this.group.position.set(-2.4, s / 2, 2.4);
+    this.group.visible = false;
+  }
+
+  /** Where a seat's die lands: the open patch beside its home column. */
+  static spot(seat: Seat): THREE.Vector3 {
+    const col = stepPoint(seat, 54), before = stepPoint(((seat + 1) % 4) as Seat, 54);
+    return world({ x: (col.x + before.x) * 0.8, y: (col.y + before.y) * 0.8 }, Die.SIZE / 2);
+  }
+
+  /** Returns a tween step that throws the die so it lands showing `value`. */
+  throwTo(seat: Seat, value: number): (t: number) => void {
+    const end = Die.spot(seat), g = this.group;
+    const start = end.clone().multiplyScalar(2.1).setY(2.6);
+    const yaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.25 + ((value * 7) % 5) * 0.12);
+    const rest = yaw.multiply(new THREE.Quaternion().setFromEuler(FACE_UP[value]!));
+    const axis = new THREE.Vector3(end.z, 0.6, -end.x).normalize();
+    const tumble = new THREE.Quaternion();
+    g.visible = true;
+    return (t) => {
+      const ease = 1 - (1 - t) ** 2.2;
+      g.position.lerpVectors(start, end, ease);
+      const bounce = t < 0.45 ? 2.6 * (1 - (t / 0.45) ** 2) : 0.7 * Math.sin(((t - 0.45) / 0.55) * Math.PI * 2) ** 2 * (1 - t) * 1.6;
+      g.position.y = end.y + bounce;
+      g.quaternion.copy(tumble.setFromAxisAngle(axis, (1 - ease) * 13)).multiply(rest);
+    };
+  }
+}
+
+class Confetti {
+  private mesh: THREE.InstancedMesh;
+  private bits: { p: THREE.Vector3; v: THREE.Vector3; spin: THREE.Vector3; r: THREE.Euler }[] = [];
+  private age = 99;
+
+  constructor(scene: THREE.Scene) {
+    const n = 260;
+    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.2, 0.13), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.8 }), n);
+    this.mesh.visible = this.mesh.frustumCulled = false;
+    for (let i = 0; i < n; i++) {
+      this.bits.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), spin: new THREE.Vector3(), r: new THREE.Euler() });
+      this.mesh.setColorAt(i, new THREE.Color(COLOURS[i % 4]!.main));
+    }
+    scene.add(this.mesh);
+  }
+
+  burst(at: THREE.Vector3): void {
+    const rnd = (k: number) => (Math.random() - 0.5) * k;
+    for (const b of this.bits) {
+      b.p.copy(at).add(new THREE.Vector3(rnd(1), 1, rnd(1)));
+      b.v.set(rnd(9), 6 + Math.random() * 7, rnd(9));
+      b.spin.set(rnd(12), rnd(12), rnd(12));
+    }
+    this.age = 0;
+    this.mesh.visible = true;
+  }
+
+  update(dt: number): void {
+    if (!this.mesh.visible) return;
+    this.age += dt;
+    if (this.age > 7) this.mesh.visible = false;
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3().setScalar(Math.min(1, 7 - this.age));
+    this.bits.forEach((b, i) => {
+      if (b.p.y > 0.03) {
+        b.v.y -= 9 * dt;
+        b.v.multiplyScalar(Math.exp(-1.4 * dt));
+        b.p.addScaledVector(b.v, dt);
+        b.r.set(b.r.x + b.spin.x * dt, b.r.y + b.spin.y * dt, b.r.z + b.spin.z * dt);
+      } else {
+        b.p.y = 0.02 + i * 0.00005;
+        b.r.set(-Math.PI / 2, 0, b.r.z);
+      }
+      this.mesh.setMatrixAt(i, m.compose(b.p, q.setFromEuler(b.r), s));
+    });
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
