@@ -1,23 +1,29 @@
 # Pending
 
-## M1 gate: needs Julian and M7Cat
+## Decided (2026-12-22)
 
-Stills are in `art/stills/`. M2 (the playable scene) starts once these are settled.
+- Characters approved: Butter the duckling, Kaya the frog, Taro the lop bunny, Lychee the axolotl
+- Toys ride planes
+- Camera: 35 degrees while planes move, overhead when still
+- Game length is fine for now
 
-- [ ] Characters: approve or change the proposed originals (GDD 8.1)
-  - Couple 1: **Butter** the duckling (`char_a`, yellow) and **Kaya** the frog (`char_b`, green)
-  - Couple 2: **Taro** the lop bunny (`char_c`, periwinkle) and **Lychee** the axolotl (`char_d`, coral)
-- [ ] Originality check (GDD 0): designs are built from scratch in `art/plush.py`; no cats, bears or pandas
-- [ ] Plush riding a plane, or plush as the plane (`choice.png`). Recommended: riding
-- [ ] Camera: 35 degrees (`board35.png`) or 52 degrees (`board52.png`). Recommended: 35, the toys read larger
-- [ ] Note: stills are offline Blender renders. Browser fur will be simpler; M2 should start with a real-time look test
-- [ ] First release target: web, itch.io or family only (GDD 8.4)
+## M2 playtest: Julian and M7Cat
 
-- [ ] Game length: a 4-player bot game takes a median of 331 rolls, roughly 15 to 20 minutes at 3 seconds a roll. Fine, or add a
-      quick mode (say 2 planes each)?
+- [ ] Play a full game on a computer and on a real phone (only emulated phone sizes have been tested)
+- [ ] Tune animation lengths and camera in `client/src/timing.ts`
+- [ ] Camera stays low for 1.5 s after a move, so it doesn't bob between quick bot turns (`overAfter`). Right feel?
+- [ ] A move plays itself when only one plane can go. Keep?
+
+## Before M3 (online rooms)
+
+- [ ] Cloudflare Worker plus a Durable Object per room: new infrastructure, needs Julian's OK
+- [ ] Host name for the web build
 
 ## Later
 
+- [ ] First release target: web, itch.io or family only (GDD 8.4)
 - [ ] Persistence for M4: the GDD says D1 or KV; the workspace standard is the shared Supabase project
-- [ ] Check that "Wingmates" is free to use as a game title before any public release
-- [ ] Create the GitHub repository and register it in tbj-brand `repos.toml`
+- [ ] Check that "Wingmates" is free to use as a game title before a public release
+- [ ] Create `main` on GitHub: pushes to it are blocked by the workspace hook, so `dev` is the default branch for now
+- [ ] Merge `feature/register-wingmates` in tbj-brand
+- [ ] Sound (GDD 4, stretch)

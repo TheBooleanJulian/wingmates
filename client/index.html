@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5a3c28">
+<meta name="darkreader-lock"> <!-- Dark Reader: leave the felt colours alone -->
+<meta name="description" content="Aeroplane Chess with plush toys on a tabletop.">
+<title>Wingmates</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 16 16'%3E%3Crect x='-8' y='-8' width='16' height='16' rx='4' fill='%23d8a545'/%3E%3Cpath d='M0-6C1-6 1-4 1-2L6 2V3.500L1 2 .7 4.500 2 6H-2L-.7 4.500-1 2-6 3.500V2L-1-2C-1-4-1-6 0-6Z' fill='%23f3ead9'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body data-screen="loading">
+<canvas id="view" aria-hidden="true"></canvas>
+<p id="loading" role="status">Setting the table…</p>
+
+<main id="menu" class="patch" hidden>
+  <h1 aria-label="Wingmates"></h1>
+  <p class="lede">Aeroplane Chess with plush toys.</p>
+  <fieldset id="pick-seat"><legend>Play as</legend><div class="options four"></div></fieldset>
+  <fieldset id="pick-hat"><legend>Hat</legend><div class="options two"></div></fieldset>
+  <fieldset id="pick-wings"><legend>Wings</legend><div class="options four"></div></fieldset>
+  <fieldset id="pick-opponents"><legend>Opponents</legend><div class="options three"></div></fieldset>
+  <fieldset id="pick-level"><legend>Bots</legend><div class="options three"></div></fieldset>
+  <button id="start" class="primary">Start game</button>
+  <details>
+    <summary>How to play</summary>
+    <ul>
+      <li>Roll a 6 to launch a plane. Every 6 earns another roll, but three in a row loses the turn.</li>
+      <li>Land on your own colour to jump to the next one. Land on your plane symbol to take the shortcut.</li>
+      <li>Land on other toys to bonk them back to their hangar.</li>
+      <li>Bring all four planes to the centre. You need the exact number, or you bounce back.</li>
+    </ul>
+    <p>Keys: <kbd>Space</kbd> rolls, <kbd>1</kbd> to <kbd>4</kbd> pick a plane. Click or tap the table to skip an animation.</p>
+  </details>
+  <footer><span id="version"></span><span>Idea by M7Cat</span><span>Built by TheBooleanJulian</span></footer>
+</main>
+
+<div id="hud" hidden>
+  <ul id="players"></ul>
+  <button id="quit" class="quiet">Menu</button>
+  <section id="controls" class="patch">
+    <p id="status" role="status"></p>
+    <div id="actions"></div>
+  </section>
+</div>
+
+<dialog id="results" class="patch">
+  <h2></h2>
+  <ol></ol>
+  <div class="row"><button id="again" class="primary">Play again</button><button id="back">Menu</button></div>
+</dialog>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

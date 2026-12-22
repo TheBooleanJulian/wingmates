@@ -1,7 +1,9 @@
 node_modules/
 dist/
+recordings/
 *.blend1
 .env*
 !.env.example
 desktop.ini
 art/board.html
+__pycache__/
