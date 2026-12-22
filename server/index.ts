@@ -7,7 +7,7 @@ import { Room, newRoom, type RoomData, type RoomIO } from './room.ts';
 
 interface Env {
   ROOMS: DurableObjectNamespace<RoomObject>;
-  CONNECT_LIMIT: RateLimit;
+  DOORS: DurableObjectNamespace<DoorObject>;
   /** Local tests only: below 1 runs rooms faster than real time. */
   PACE?: string;
 }
@@ -15,6 +15,7 @@ interface Env {
 /** Four players, plus a little room for reconnects that overlap. */
 const MAX_SOCKETS = 12;
 const MAX_PER_SECOND = 20;
+const KNOCKS_PER_MINUTE = 30;
 
 /** Uniform in [0, 1), from the secure generator: nobody can work out the next roll from the last ones. */
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
@@ -138,14 +139,27 @@ export class RoomObject extends DurableObject<Env> {
   }
 }
 
+/**
+ * One per visitor address: caps how fast anyone can guess room codes or open rooms. Cloudflare's own rate
+ * limiter was tried first and let 159 of 160 quick attempts through. Kept in memory only: nothing is stored.
+ */
+export class DoorObject extends DurableObject<Env> {
+  private minute = 0;
+  private count = 0;
+
+  knock(): boolean {
+    const now = Math.floor(Date.now() / 60_000);
+    if (now !== this.minute) [this.minute, this.count] = [now, 0];
+    return ++this.count <= KNOCKS_PER_MINUTE;
+  }
+}
+
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname !== '/api/play') return new Response('Not found', { status: 404 });
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
-    // Slows down anyone guessing room codes or opening rooms in bulk.
-    const { success } = await env.CONNECT_LIMIT.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'local' });
-    if (!success) return new Response('Too many attempts, wait a minute', { status: 429 });
+    if (!(await env.DOORS.getByName(request.headers.get('CF-Connecting-IP') ?? 'local').knock())) return new Response('Too many attempts, wait a minute', { status: 429 });
 
     const asked = url.searchParams.get('room');
     if (asked !== null) {

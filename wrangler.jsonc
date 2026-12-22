@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // The game (dist/) plus online rooms: one Durable Object per room. Deploy with `npm run deploy` (needs Node 22.19 or newer).
+  // The game (dist/) plus online rooms: one Durable Object per room, and one per
+  // visitor address that limits connection attempts. Deploy with `npm run deploy` (needs Node 22.19 or newer).
   "name": "wingmates",
   "account_id": "c580c4403524273d1bece674117472dd", // pinned so a deploy never lands in another account
   "main": "server/index.ts",
@@ -8,10 +9,8 @@
   "workers_dev": false,
   "preview_urls": false,
   "assets": { "directory": "./dist", "run_worker_first": ["/api/*"] },
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomObject" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomObject"] }],
-  // Connection attempts per IP address: room codes can't be guessed in bulk. namespace_id is any unique number.
-  "ratelimits": [{ "name": "CONNECT_LIMIT", "namespace_id": "1902", "simple": { "limit": 30, "period": 60 } }],
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomObject" }, { "name": "DOORS", "class_name": "DoorObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomObject"] }, { "tag": "v2", "new_sqlite_classes": ["DoorObject"] }],
   "routes": [{ "pattern": "wingmates.thebooleanjulian.dev", "custom_domain": true }],
   "observability": { "enabled": true }
 }

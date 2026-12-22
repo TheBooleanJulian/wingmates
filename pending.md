@@ -14,10 +14,16 @@
 - [ ] Camera stays low for 1.5 s after a move, so it doesn't bob between quick bot turns (`overAfter`). Right feel?
 - [ ] A move plays itself when only one plane can go. Keep?
 
-## Before M3 (online rooms)
+## M3 playtest: online
 
-- [ ] Cloudflare Worker plus a Durable Object per room: new infrastructure, needs Julian's OK
-- [ ] Host name for the web build
+- [ ] Play a room together on two real phones, one on mobile data
+- [ ] Right limits? 30 s per turn, 8 s before a bot covers for someone who dropped, places in a lobby kept 10 min (`shared/timing.ts`)
+- [ ] Leaving a running game gives the seat to a bot for good. Closing the page doesn't. Keep?
+
+## Before M4 (public queue, Buttons)
+
+- [ ] Names are free text. Fine between friends; strangers need a word filter or preset names
+- [ ] Choose where balances and cosmetics live (see Later)
 
 ## Later
 
@@ -25,5 +31,6 @@
 - [ ] Persistence for M4: the GDD says D1 or KV; the workspace standard is the shared Supabase project
 - [ ] Check that "Wingmates" is free to use as a game title before a public release
 - [ ] Create `main` on GitHub: pushes to it are blocked by the workspace hook, so `dev` is the default branch for now
+- [ ] Connect Workers Builds once `main` exists; until then deploy with `npm run deploy`
 - [ ] Merge `feature/register-wingmates` in tbj-brand
 - [ ] Sound (GDD 4, stretch)
