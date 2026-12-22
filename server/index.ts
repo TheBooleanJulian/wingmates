@@ -11,7 +11,7 @@ import { DurableObject } from 'cloudflare:workers';
 import {
   CODE_ALPHABET, CODE_LENGTH, isWalletKey, parseClient, parseCode, type ErrorCode, type ServerMsg,
 } from '../shared/protocol.ts';
-import { dress } from '../shared/shop.ts';
+import { dress, owns } from '../shared/shop.ts';
 import { Room, newRoom, type RoomData, type RoomIO } from './room.ts';
 import { Store, withDb, type OldWallet } from './store.ts';
 import { newWallet } from './wallet.ts';
@@ -114,7 +114,7 @@ export class RoomObject extends DurableObject<Env> {
         this.changes.set(id, change);
         // Wearing something this room hasn't seen them own: perhaps they just bought it.
         const p = this.room.data.players.find((q) => q.id === id);
-        if (p?.wallet && JSON.stringify(dress(msg.outfit, p.owned)) !== JSON.stringify(msg.outfit)) {
+        if (p?.wallet && (JSON.stringify(dress(msg.outfit, p.owned)) !== JSON.stringify(msg.outfit) || !owns(p.owned, `table:${msg.table}`))) {
           owned = await this.ownedBy(p.wallet) ?? p.owned;
           if (this.changes.get(id) !== change) return;
         }

@@ -4,7 +4,7 @@ import { applyMove, applyRoll, type GameState } from '../../engine/index.ts';
 import { checksum, type ClientMsg, type ErrorCode, type RoomView, type ServerMsg } from '../../shared/protocol.ts';
 import type { Seat } from '../../engine/index.ts';
 import { ONLINE } from '../../shared/timing.ts';
-import type { Paid } from '../../shared/shop.ts';
+import type { Paid, Table } from '../../shared/shop.ts';
 import type { Decision } from './director.ts';
 import { SERVER } from './purse.ts';
 
@@ -19,7 +19,7 @@ type Me = Omit<Extract<ClientMsg, { t: 'join' }>, 't' | 'token'>;
 export interface NetEvents {
   room(room: RoomView, you: Seat): void;
   /** A new game, not a catch-up on the current one. */
-  game(state: GameState, outfits: Extract<ServerMsg, { t: 'game' }>['outfits']): void;
+  game(state: GameState, outfits: Extract<ServerMsg, { t: 'game' }>['outfits'], table: Table | null): void;
   link(up: boolean): void;
   paid(paid: Paid): void;
   lost(why: Lost): void;
@@ -74,7 +74,7 @@ export class Net {
   }
 
   send(msg: ClientMsg): void {
-    if (msg.t === 'me') Object.assign(this.me, { name: msg.name, seat: msg.seat, outfit: msg.outfit });
+    if (msg.t === 'me') Object.assign(this.me, { name: msg.name, seat: msg.seat, outfit: msg.outfit, table: msg.table });
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
   }
 
@@ -196,7 +196,7 @@ export class Net {
         this.gameId = m.id;
         this.queue = [];
         this.arrived = () => {};
-        return this.on.game(m.state, m.outfits);
+        return this.on.game(m.state, m.outfits, m.table);
       }
       case 'step': {
         if (!this.state || m.seq <= this.seq) return;

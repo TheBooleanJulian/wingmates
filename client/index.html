@@ -23,71 +23,71 @@
 </head>
 <body data-screen="loading">
 <canvas id="view" aria-hidden="true"></canvas>
-<p id="loading" role="status">Setting the table…</p>
+<p id="loading" role="status" data-t="loading">Setting the table…</p>
 
 <main id="menu" class="patch" hidden>
   <h1 aria-label="Wingmates"></h1>
-  <p class="lede">Aeroplane Chess with plush toys.</p>
+  <div class="lede"><p data-t="lede">Aeroplane Chess with plush toys.</p><select id="lang" aria-label="Language" data-t-label="language"></select></div>
   <div id="purse" class="row">
     <p id="balance" class="buttons" aria-live="polite"></p>
     <button id="dress">Dress up</button>
     <button class="icon sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor"/><path class="waves" d="M15 9a4.2 4.2 0 0 1 0 6M17.5 6.5a8 8 0 0 1 0 11"/><path class="cross" d="m15.5 9.5 5 5m0-5-5 5"/></svg></button>
   </div>
-  <section id="wardrobe" aria-label="Wardrobe" hidden>
-    <fieldset id="pick-kind"><legend class="unseen">Kind of item</legend><div class="options three"></div></fieldset>
+  <section id="wardrobe" aria-label="Wardrobe" data-t-label="wardrobe" hidden>
+    <fieldset id="pick-kind"><legend class="unseen" data-t="kind">Kind of item</legend><div class="options three"></div></fieldset>
     <fieldset id="pick-item"><legend></legend><div class="options two"></div></fieldset>
     <p id="shop-note" role="status" hidden></p>
     <button id="buy" class="primary" hidden></button>
-    <form id="redeem" class="row"><input id="bonus" aria-label="Bonus code" placeholder="Bonus code" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false"><button>Use code</button></form>
+    <form id="redeem" class="row"><input id="bonus" aria-label="Bonus code" data-t-label="bonus" placeholder="Bonus code" data-t-placeholder="bonus" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false"><button data-t="useCode">Use code</button></form>
   </section>
   <div id="setup">
-  <fieldset id="pick-mode"><legend class="unseen">Play against</legend><div class="options two"></div></fieldset>
+  <fieldset id="pick-mode"><legend class="unseen" data-t="against">Play against</legend><div class="options two"></div></fieldset>
   <section id="room" hidden>
-    <div class="row" id="private-room"><output id="room-code" aria-label="Room code"></output><button id="invite">Copy invite link</button></div>
+    <div class="row" id="private-room"><output id="room-code" aria-label="Room code" data-t-label="roomCode"></output><button id="invite" data-t="invite">Copy invite link</button></div>
     <p id="public-room" role="status"></p>
     <ul id="people"></ul>
   </section>
   <section id="online" hidden>
-    <p class="or">Play with friends</p>
-    <label class="field">Your name <input id="name" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="Guest"></label>
-    <form id="join" class="row"><input id="code" aria-label="Room code" placeholder="Room code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"><button>Join</button></form>
-    <button id="create">Create a room</button>
-    <button id="new-room" hidden>Not this room</button>
+    <p class="or" data-t="friends">Play with friends</p>
+    <label class="field"><span data-t="yourName">Your name</span> <input id="name" data-t-placeholder="guest" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="Guest"></label>
+    <form id="join" class="row"><input id="code" aria-label="Room code" data-t-label="roomCode" placeholder="Room code" data-t-placeholder="roomCode" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"><button data-t="join">Join</button></form>
+    <button id="create" data-t="create">Create a room</button>
+    <button id="new-room" data-t="newRoom" hidden>Not this room</button>
   </section>
-  <fieldset id="pick-seat"><legend>Play as</legend><div class="options four"></div></fieldset>
-  <fieldset id="pick-bots"><legend>Bots</legend><div class="options four"></div></fieldset>
-  <fieldset id="pick-opponents"><legend>Opponents</legend><div class="options three"></div></fieldset>
-  <fieldset id="pick-level"><legend>Bot skill</legend><div class="options three"></div></fieldset>
+  <fieldset id="pick-seat"><legend data-t="playAs">Play as</legend><div class="options four"></div></fieldset>
+  <fieldset id="pick-bots"><legend data-t="bots">Bots</legend><div class="options four"></div></fieldset>
+  <fieldset id="pick-opponents"><legend data-t="opponents">Opponents</legend><div class="options three"></div></fieldset>
+  <fieldset id="pick-level"><legend data-t="skill">Bot skill</legend><div class="options three"></div></fieldset>
   <p id="note" role="status" hidden></p>
   <button id="rejoin" hidden></button>
   <button id="start" class="primary">Start game</button>
-  <button id="leave" hidden>Leave room</button>
+  <button id="leave" data-t="leaveRoom" hidden>Leave room</button>
   <details>
-    <summary>How to play</summary>
-    <ul>
+    <summary data-t="howTo">How to play</summary>
+    <ul data-t="rules">
       <li>Roll a 6 to launch a plane. Every 6 earns another roll, but three in a row loses the turn.</li>
       <li>Land on your own colour to jump to the next one. Land on your plane symbol to take the shortcut.</li>
       <li>Land on other toys to bonk them back to their hangar.</li>
       <li>Bring all four planes to the centre. You need the exact number, or you bounce back.</li>
     </ul>
-    <p>Every finished game earns Buttons: 100, 60, 40 or 25 by place, half that against bots only, and 100 extra for your first win of the day. Spend them on clothes, dice and tablecloths.</p>
-    <p>Keys: <kbd>Space</kbd> rolls, <kbd>1</kbd> to <kbd>4</kbd> pick a plane. Click or tap the table to skip an animation.</p>
+    <p data-t="earning">Every finished game earns Buttons: 100, 60, 40 or 25 by place, half that against bots only, and 100 extra for your first win of the day. Spend them on clothes, planes, dice and tables.</p>
+    <p data-t="keys">Keys: <kbd>Space</kbd> rolls, <kbd>1</kbd> to <kbd>4</kbd> pick a plane. Click or tap the table to skip an animation.</p>
   </details>
   <details>
-    <summary>Credits and privacy</summary>
-    <p>Idea by M7Cat. Built by TheBooleanJulian. The rules are the traditional Aeroplane Chess (飞行棋).</p>
-    <p>Made with AI: the characters, board, 3D models, sounds and code were made with Claude, an AI model, directed and checked by people.</p>
-    <p>No account, ads or tracking. Your browser keeps your settings and a random key to your Buttons; clear its data and they're gone. Online, other players see your character and name.</p>
-    <p><a href="https://github.com/TheBooleanJulian/wingmates" target="_blank" rel="noopener">Source code</a> (AGPLv3), using <a href="https://threejs.org" target="_blank" rel="noopener">Three.js</a> (MIT).</p>
+    <summary data-t="credits">Credits and privacy</summary>
+    <p data-t="madeBy">Idea by M7Cat. Built by TheBooleanJulian. The rules are the traditional Aeroplane Chess (飞行棋).</p>
+    <p data-t="ai">Made with AI: the characters, board, 3D models, sounds, code and Chinese translation were made with Claude, an AI model, directed and checked by people.</p>
+    <p data-t="privacy">No account, ads or tracking. Your browser keeps your settings and a random key to your Buttons; clear its data and they're gone. Online, other players see your character and name.</p>
+    <p data-t="source"><a href="https://github.com/TheBooleanJulian/wingmates" target="_blank" rel="noopener">Source code</a> (AGPLv3), using <a href="https://threejs.org" target="_blank" rel="noopener">Three.js</a> (MIT).</p>
   </details>
   </div>
-  <footer><span id="version"></span><span>Idea by M7Cat</span><span>Built by TheBooleanJulian</span></footer>
+  <footer><span id="version"></span><span data-t="idea">Idea by M7Cat</span><span>Built by TheBooleanJulian</span></footer>
 </main>
 
 <div id="hud" hidden>
   <ul id="players"></ul>
   <div id="tools">
-    <button id="quit" class="icon" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.5h14M5 12h14M5 16.5h14"/></svg></button>
+    <button id="quit" class="icon" aria-label="Menu" data-t-label="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.5h14M5 12h14M5 16.5h14"/></svg></button>
     <button class="icon sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor"/><path class="waves" d="M15 9a4.2 4.2 0 0 1 0 6M17.5 6.5a8 8 0 0 1 0 11"/><path class="cross" d="m15.5 9.5 5 5m0-5-5 5"/></svg></button>
   </div>
   <section id="controls" class="patch">
@@ -97,11 +97,11 @@
   </section>
 </div>
 
-<p id="link" class="patch" role="status" hidden>Reconnecting…</p>
+<p id="link" class="patch" role="status" data-t="link" hidden>Reconnecting…</p>
 <dialog id="confirm" class="patch">
-  <h2>Leave this game?</h2>
-  <p>A bot takes over your planes, and you can't come back to this game.</p>
-  <div class="row"><button id="stay" class="primary">Keep playing</button><button id="go">Leave</button></div>
+  <h2 data-t="leaveTitle">Leave this game?</h2>
+  <p data-t="leaveText">A bot takes over your planes, and you can't come back to this game.</p>
+  <div class="row"><button id="stay" class="primary" data-t="stay">Keep playing</button><button id="go" data-t="go">Leave</button></div>
 </dialog>
 <dialog id="results" class="patch">
   <h2></h2>

@@ -26,7 +26,11 @@ try {
   await ben.ev(`document.querySelector('#dress').click(); document.querySelector('#pick-kind input[value=hat]').click(); document.querySelector('#pick-item input[value="hat:propeller"]').click(); document.querySelector('#dress').click()`);
   await sleep(700);
   await Promise.all([ana.shot('online-lobby-host'), ben.shot('online-lobby-guest')]);
+  // Ana hosts on dark oak; Ben's own table is birch, but he must see hers.
+  await ana.ev(`document.querySelector('#dress').click(); document.querySelector('#pick-kind input[value=table]').click(); document.querySelector('#pick-item input[value="table:oak"]').click(); document.querySelector('#dress').click()`);
+  await ben.until(`wingmates.save.table === 'birch' && wingmates.stage.stain.woodTint.value === 0`, "the host's table");
   await ana.ev(`document.querySelector('#start').click()`);
+  await ben.until(`document.body.dataset.screen === 'game' && wingmates.stage.stain.woodTint.value === 0`, "the game on the host's table");
   await Promise.all([ana, ben].map((b) => b.until(`document.body.dataset.screen === 'game'`, 'the game')));
 
   // Both sides must agree at every sequence number they have both seen.

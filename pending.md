@@ -39,10 +39,19 @@
 - [ ] After a month or so, remove `WalletObject`: it only moves wallets from before Supabase
 - [ ] itch.io is not planned for now
 
+## v1.1.0: feedback from M7Cat and Julian (2026-12-23)
+
+- [x] Light birch table, free and the default; dark oak stays free. Seven more tables, seven dice, six wing prints, five plane kits
+- [x] Private rooms use the host's table; everyone rolls their own die
+- [x] English, Simplified and Traditional Chinese
+- [x] Bonus codes work for any player
+- [ ] Apply `db/20261223150000_wingmates_shared_codes.sql` before deploying v1.1.0
+- [ ] Have someone who reads Chinese well check the translations (`client/src/lang/zh-*.ts`): they were made with AI
+- [ ] Malay and Tamil
+
 ## Later
 
 - [x] First release target: web (GDD 8.4)
-- [ ] Persistence for M4: the GDD says D1 or KV; the workspace standard is the shared Supabase project
 - [ ] Check that "Wingmates" is free to use as a game title before a public release
 - [ ] Create `main` on GitHub: pushes to it are blocked by the workspace hook, so `dev` is the default branch for now
 - [ ] Connect Workers Builds once `main` exists; until then deploy with `npm run deploy`

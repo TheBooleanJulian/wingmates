@@ -5,7 +5,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import layout from '../../art/layout.json';
 import { stepPoint, type Point, type Seat } from '../../engine/index.ts';
 import type { DieSkin, Table } from '../../shared/shop.ts';
-import { COLOURS, DICE, PAPER } from './roster.ts';
+import { COLOURS, DICE, PAPER, TABLES, type DieLook } from './roster.ts';
+import { texture } from './patterns.ts';
 import { CAMERA } from '../../shared/timing.ts';
 import { retry } from './retry.ts';
 
@@ -33,6 +34,9 @@ export class Stage {
   gap = { top: 0, bottom: innerHeight };
   private now = { elev: 14, zoom: 1, menu: 1, target: new THREE.Vector3() };
   private rings: THREE.Mesh[] = [];
+  private wood!: THREE.Mesh;
+  /** How strongly the wood is tinted, and between which colours. */
+  private readonly stain = { woodTint: { value: 0 }, woodDark: { value: new THREE.Color() }, woodLight: { value: new THREE.Color() } };
   private cloths = new Map<Table, THREE.Mesh>();
   private confetti: Confetti;
   private haze = new THREE.Fog('#6b4a33');
@@ -76,7 +80,16 @@ export class Stage {
     slab.position.y = -0.132;
     const face = new THREE.Mesh(new THREE.PlaneGeometry(2 * HALF - 0.08, 2 * HALF - 0.08), new THREE.MeshStandardMaterial({ map: board!, roughness: 0.7 }));
     face.rotation.x = -Math.PI / 2;
-    const table = new THREE.Mesh(new THREE.PlaneGeometry(84, 84), new THREE.MeshStandardMaterial({ map: wood!, roughness: 0.55 }));
+    const grain = new THREE.MeshStandardMaterial({ map: wood!, roughness: 0.55 });
+    grain.onBeforeCompile = (sh) => { // other woods: the same grain between two other colours
+      Object.assign(sh.uniforms, this.stain);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float woodTint; uniform vec3 woodDark; uniform vec3 woodLight;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          float grain = smoothstep(.06, .2, dot(diffuseColor.rgb, vec3(.3, .59, .11)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(woodDark, woodLight, grain), woodTint);`);
+    };
+    const table = this.wood = new THREE.Mesh(new THREE.PlaneGeometry(84, 84), grain);
     table.rotation.x = -Math.PI / 2;
     table.position.y = -0.27;
     for (const m of [slab, face, table]) m.receiveShadow = true;
@@ -84,23 +97,28 @@ export class Stage {
     this.scene.add(slab, face, table);
   }
 
-  /** Spread a cloth over the wood, or clear it away. */
+  /** Change the wood, or spread a cloth over it. */
   setTable(kind: Table): void {
-    if (kind !== 'oak' && !this.cloths.has(kind)) {
-      const map = new THREE.CanvasTexture(drawCloth(kind));
-      map.colorSpace = THREE.SRGBColorSpace;
-      map.wrapS = map.wrapT = THREE.RepeatWrapping;
-      map.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
-      const size = kind === 'picnic' ? 2.6 : 9;
-      map.repeat.set(84 / size, 84 / size);
-      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(84, 84), new THREE.MeshStandardMaterial({ map, roughness: 0.95 }));
-      cloth.rotation.x = -Math.PI / 2;
-      cloth.position.y = -0.262;
-      cloth.receiveShadow = true;
-      this.scene.add(cloth);
-      this.cloths.set(kind, cloth);
+    const { wood, cloth, haze } = TABLES[kind];
+    this.stain.woodTint.value = wood ? 1 : 0;
+    if (wood) {
+      this.stain.woodDark.value.set(wood[0]);
+      this.stain.woodLight.value.set(wood[1]);
     }
-    for (const [k, cloth] of this.cloths) cloth.visible = k === kind;
+    if (cloth && !this.cloths.has(kind)) {
+      const map = texture(cloth.pattern, this.renderer.capabilities.getMaxAnisotropy());
+      map.repeat.set(84 / cloth.size, 84 / cloth.size);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(84, 84), new THREE.MeshStandardMaterial({ map, roughness: cloth.rough ?? 0.95 }));
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.y = -0.262;
+      mesh.receiveShadow = true;
+      this.scene.add(mesh);
+      this.cloths.set(kind, mesh);
+    }
+    this.wood.visible = !cloth;
+    for (const [k, mesh] of this.cloths) mesh.visible = k === kind;
+    this.haze.color.set(haze);
+    (this.scene.background as THREE.Color).set(haze);
   }
 
   private resize(): void {
@@ -213,41 +231,6 @@ export class Stage {
   }
 }
 
-/** One repeat of a tablecloth. */
-function drawCloth(kind: Exclude<Table, 'oak'>): HTMLCanvasElement {
-  const n = kind === 'picnic' ? 256 : 1024;
-  const canvas = Object.assign(document.createElement('canvas'), { width: n, height: n }), g = canvas.getContext('2d')!;
-  let seed = 7;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; // the same cloth every time
-  if (kind === 'picnic') {
-    g.fillStyle = '#f4ebdb';
-    g.fillRect(0, 0, n, n);
-    g.fillStyle = 'rgb(178 74 70 / .52)';
-    g.fillRect(0, 0, n / 2, n);
-    g.fillRect(0, 0, n, n / 2);
-  } else {
-    g.fillStyle = '#2c3354';
-    g.fillRect(0, 0, n, n);
-    for (let i = 0; i < 26; i++) {
-      // A jittered grid keeps stars from touching or crossing the edge.
-      const x = ((i % 5) + 0.3 + rnd() * 0.4) * (n / 5), y = (Math.floor(i / 5) + 0.3 + rnd() * 0.4) * (n / 5), r = 9 + rnd() * 15, turn = rnd() * 6;
-      if (i === 25) break;
-      g.fillStyle = i % 4 ? '#e9d9ae' : '#d8a545';
-      g.beginPath();
-      for (let k = 0; k < 10; k++) g.lineTo(x + Math.cos(turn + (k * Math.PI) / 5) * (k % 2 ? r * 0.48 : r), y + Math.sin(turn + (k * Math.PI) / 5) * (k % 2 ? r * 0.48 : r));
-      g.fill();
-    }
-  }
-  // Weave: faint threads both ways.
-  for (let i = 0; i < n; i += 2) {
-    g.fillStyle = `rgb(255 255 255 / ${rnd() * 0.07})`;
-    g.fillRect(i, 0, 1, n);
-    g.fillStyle = `rgb(0 0 0 / ${rnd() * 0.07})`;
-    g.fillRect(0, i, n, 1);
-  }
-  return canvas;
-}
-
 /** Rotations that put each face on top. */
 const FACE_UP: Record<number, THREE.Euler> = {
   1: new THREE.Euler(0, 0, 0), 6: new THREE.Euler(Math.PI, 0, 0),
@@ -259,11 +242,31 @@ const PIPS: Record<number, [number, number][]> = {
   5: [[-1, -1], [1, 1], [-1, 1], [1, -1], [0, 0]], 6: [[-1, -1], [-1, 0], [-1, 1], [1, -1], [1, 0], [1, 1]],
 };
 
+/** Shapes a pip can have, lying flat, about 1 across. */
+function pipShape(kind: DieLook['pip']): THREE.BufferGeometry {
+  if (!kind) return new THREE.SphereGeometry(0.5, 20, 10).scale(1, 0.12, 1);
+  const shapes: THREE.Shape[] = [];
+  if (kind === 'heart') {
+    shapes.push(new THREE.Shape().moveTo(0, -0.52).bezierCurveTo(-0.75, -0.02, -0.55, 0.55, -0.24, 0.52).bezierCurveTo(-0.08, 0.5, 0, 0.36, 0, 0.28)
+      .bezierCurveTo(0, 0.36, 0.08, 0.5, 0.24, 0.52).bezierCurveTo(0.55, 0.55, 0.75, -0.02, 0, -0.52));
+  } else if (kind === 'star') {
+    shapes.push(new THREE.Shape(Array.from({ length: 10 }, (_, k) => new THREE.Vector2(0, k % 2 ? 0.29 : 0.62).rotateAround(new THREE.Vector2(), (k * Math.PI) / 5))));
+  } else {
+    const oval = (x: number, y: number, rx: number, ry: number) => shapes.push(new THREE.Shape().absellipse(x, y, rx, ry, 0, Math.PI * 2, false, 0));
+    oval(0, -0.2, 0.33, 0.26);
+    for (const [x, y] of [[-0.42, 0.1], [-0.16, 0.36], [0.16, 0.36], [0.42, 0.1]] as const) oval(x, y, 0.125, 0.17);
+  }
+  return new THREE.ExtrudeGeometry(shapes, { depth: 0.08, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -0.03).rotateX(-Math.PI / 2);
+}
+
 export class Die {
   readonly group = new THREE.Group();
   static readonly SIZE = 0.95;
   private readonly body = new THREE.MeshStandardMaterial({ roughness: 0.35 });
   private readonly pips = new THREE.MeshStandardMaterial({ roughness: 0.5 });
+  private readonly dots: THREE.Mesh[] = [];
+  private readonly shapes = new Map<DieLook['pip'], THREE.BufferGeometry>();
+  private skin: DieSkin | null = null;
 
   constructor() {
     const s = Die.SIZE;
@@ -274,7 +277,9 @@ export class Die {
       const holder = new THREE.Group();
       holder.quaternion.setFromEuler(FACE_UP[Number(face)]!).invert();
       for (const [x, z] of spots) {
-        const dot = new THREE.Mesh(new THREE.SphereGeometry(face === '1' ? 0.13 : 0.088, 16, 10).scale(1, 0.12, 1), this.pips);
+        const dot = new THREE.Mesh(undefined, this.pips);
+        dot.userData.big = face === '1';
+        this.dots.push(dot);
         dot.position.set(x * 0.23, s / 2, z * 0.23);
         holder.add(dot);
       }
@@ -286,10 +291,21 @@ export class Die {
   }
 
   dress(skin: DieSkin): void {
-    const { body, pips, metal } = DICE[skin];
-    this.body.color.set(body);
-    this.body.metalness = metal;
+    if (skin === this.skin) return;
+    this.skin = skin;
+    const { body, pips, pattern, pip, metal = 0, opacity = 1 } = DICE[skin];
+    if (!this.shapes.has(pip)) this.shapes.set(pip, pipShape(pip));
+    for (const dot of this.dots) {
+      dot.geometry = this.shapes.get(pip)!;
+      const size = dot.userData.big ? (pip ? 0.4 : 0.26) : pip ? 0.235 : 0.176;
+      dot.scale.set(size, pip ? 0.25 : size, size);
+    }
+    const m = this.body, map = pattern ? texture(pattern) : null;
+    m.color.set(map ? '#ffffff' : body);
+    if (!!m.map !== !!map || m.transparent !== opacity < 1) m.needsUpdate = true;
+    Object.assign(m, { map, metalness: metal, opacity, transparent: opacity < 1, roughness: opacity < 1 ? 0.12 : 0.35 });
     this.pips.color.set(pips);
+    this.pips.emissive.set(skin === 'galaxy' ? '#8a6a20' : '#000000');
   }
 
   /** On show in the menu, a three facing the camera side. */

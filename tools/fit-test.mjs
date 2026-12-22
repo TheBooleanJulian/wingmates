@@ -1,9 +1,9 @@
-// Does every message, button set and the board fit at common screen sizes?   node tools/fit-test.mjs http://127.0.0.1:4173
+// Does every message, button set and the board fit at common screen sizes, in one language?   node tools/fit-test.mjs http://127.0.0.1:4173 [zh-Hans]
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-const base = process.argv[2] ?? 'http://127.0.0.1:4173', port = 9100 + Math.floor(Math.random() * 100);
+const base = process.argv[2] ?? 'http://127.0.0.1:4173', lang = process.argv[3] ?? 'en', port = 9100 + ['en', 'zh-Hans', 'zh-Hant'].indexOf(lang) * 100 + Math.floor(Math.random() * 100);
 const exe = process.env.BROWSER ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), profile = mkdtempSync(join(tmpdir(), 'wingmates-'));
 mkdirSync('recordings', { recursive: true });
@@ -19,7 +19,7 @@ await send('Page.enable'); await send('Emulation.setFocusEmulationEnabled', { en
 let bad = 0;
 for (const [w, h] of [[320, 568], [360, 640], [390, 698], [412, 915], [844, 390], [1280, 720]]) {
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 900 });
-  await send('Page.navigate', { url: `${base}/?test&seed=39` });
+  await send('Page.navigate', { url: `${base}/?test&seed=39&lang=${lang}` });
   for (let i = 0; i < 80 && (await ev(`return document.body?.dataset.screen`)) !== 'menu'; i++) await sleep(150);
   const problems = await ev(`
     const out = [], $ = (s) => document.querySelector(s), box = (e) => e.getBoundingClientRect();
@@ -27,6 +27,7 @@ for (const [w, h] of [[320, 568], [360, 640], [390, 698], [412, 915], [844, 390]
     const spill = (e) => { const r = document.createRange(); r.selectNodeContents(e); const t = r.getBoundingClientRect(), b = box(e); return t.width && (t.right > b.right + 1 || t.left < b.left - 1 || t.bottom > b.bottom + 1 || t.top < b.top - 1); };
     for (const l of document.querySelectorAll('#menu label, #menu button, #menu footer')) if (box(l).width && spill(l)) out.push('menu: ' + l.textContent);
     if ($('#menu').scrollWidth > $('#menu').clientWidth) out.push('menu scrolls sideways');
+    const w = wingmates.w(), it = (i) => ({ you: false, name: w.toys[i] }), you = { you: true, name: '' };
     const menuFits = (what) => {
       for (const l of document.querySelectorAll('#menu label, #menu button, #menu footer, #menu p')) if (box(l).width && spill(l)) out.push(what + ': ' + l.textContent);
       if ($('#menu').scrollWidth > $('#menu').clientWidth) out.push(what + ' scrolls sideways');
@@ -34,15 +35,16 @@ for (const [w, h] of [[320, 568], [360, 640], [390, 698], [412, 915], [844, 390]
     $('#pick-mode input[value=online]').click(); menuFits('online'); $('#pick-mode input[value=solo]').click();
     wingmates.menu.setWallet({ buttons: 12345, owned: [], firstWinReady: true });
     $('#dress').click();
-    for (const tab of ['week', 'hat', 'scarf', 'wings', 'die', 'table']) { $('#pick-kind input[value=' + tab + ']').click(); $('#pick-item label:last-child input').click(); menuFits('wardrobe ' + tab); }
-    $('#shop-note').hidden = false; $('#shop-note').textContent = "That code doesn't work. It may be mistyped, used up or expired."; menuFits('code note');
+    for (const tab of ['week', 'hat', 'scarf', 'wings', 'plane', 'die', 'table']) { $('#pick-kind input[value=' + tab + ']').click(); $('#pick-item label:last-child input').click(); menuFits('wardrobe ' + tab); }
+    $('#shop-note').hidden = false; $('#shop-note').textContent = w.codeUnknown; menuFits('code note');
     $('#dress').click();
     document.querySelectorAll('details').forEach((d) => { d.open = true; }); menuFits('credits'); document.querySelectorAll('details').forEach((d) => { d.open = false; });
     void wingmates.start();
     await new Promise((r) => setTimeout(r, 2500));
     const W = 'WWWWWWWWWWWWWWWW', status = $('#status'), panel = $('#controls'), actions = $('#actions'), quit = $('#tools');
-    const texts = ['Taro has no move. A 6 launches a plane.', 'Third 6 in a row! Lychee loses the turn.', 'Bonk! Lychee sent Butter back to the hangar.', 'Bonk! You sent Lychee back to the hangar.', 'Lychee takes the shortcut.', 'Butter has all four planes home!', 'Waiting for Christopher Lee to move.', 'Waiting for ' + W + ' to move.'];
-    const sets = [[['Your turn. Roll the die.', 'A 6! Roll again.'], ['Roll']], [['You rolled a 5. Pick a plane.'], ['Shortcut + Bonk', 'Shortcut + Bonk', 'Bounce back', 'Shortcut + Bonk']], [['You rolled a 6. Pick a plane.'], ['Launch', 'Jump + Bonk']]];
+    const texts = [w.noMove(it(2)), w.forfeited(it(3)), w.captured(it(3), it(0)), w.captured(you, it(3)), w.flew(it(3)), w.allHome(it(0)), w.waitMove('Christopher Lee'), w.waitMove(W)];
+    const both = w.shortcut + ' + ' + w.bonk;
+    const sets = [[[w.yourTurn, w.rollAgain], [w.roll]], [[w.pickPlane(5)], [both, both, w.bounce, both]], [[w.pickPlane(6)], [w.launch, w.jump + ' + ' + w.bonk]]];
     const check = (what) => {
       const s = document.createRange(); s.selectNodeContents(status); const t = s.getBoundingClientRect(), p = box(panel);
       if (t.right > p.right - 10 || t.bottom > p.bottom - 10 || t.top < p.top + 8) out.push('text leaves the panel: ' + what);
@@ -53,7 +55,7 @@ for (const [w, h] of [[320, 568], [360, 640], [390, 698], [412, 915], [844, 390]
       if (p.top < 0 || p.bottom > innerHeight) out.push('panel off screen: ' + what);
     };
     const keep = [status.textContent, [...actions.childNodes]];
-    const fill = (text, labels) => { status.textContent = text; actions.replaceChildren(...labels.map((l, i) => Object.assign(document.createElement('button'), { className: l === 'Roll' ? 'primary' : '', innerHTML: l + (l === 'Roll' ? '' : '<kbd>' + (i + 1) + '</kbd>') }))); check(text); };
+    const fill = (text, labels) => { status.textContent = text; actions.replaceChildren(...labels.map((l, i) => Object.assign(document.createElement('button'), { className: l === w.roll ? 'primary' : '', innerHTML: l + (l === w.roll ? '' : '<kbd>' + (i + 1) + '</kbd>') }))); check(text); };
     for (const t of texts) fill(t, []);
     for (const [ts, labels] of sets) for (const t of ts) fill(t, labels);
     status.textContent = keep[0]; actions.replaceChildren(...keep[1]);
@@ -65,8 +67,8 @@ for (const [w, h] of [[320, 568], [360, 640], [390, 698], [412, 915], [844, 390]
     }
     status.textContent = texts[0]; actions.replaceChildren();
     return [...new Set(out)];`);
-  writeFileSync(`recordings/fit-${w}.png`, Buffer.from((await send('Page.captureScreenshot')).data, 'base64'));
-  console.log(`${w}x${h}: ${problems.length ? problems.join('\n   ') : 'fits'}`);
+  writeFileSync(`recordings/fit-${lang}-${w}.png`, Buffer.from((await send('Page.captureScreenshot')).data, 'base64'));
+  console.log(`${lang} ${w}x${h}: ${problems.length ? problems.join('\n   ') : 'fits'}`);
   bad += problems.length;
 }
 await send('Browser.close').catch(() => {}); await sleep(800);

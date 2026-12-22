@@ -52,14 +52,14 @@ test('games against bots: too short, unannounced or beyond the daily limit pay n
 test('the catalogue: a free default first, prices within the GDD range, and dress() only allows what is owned', () => {
   for (const kind of KINDS) {
     const items = Object.entries(CATALOGUE[kind]);
-    assert.equal(items[0]![1][1], 0);
-    for (const [value, [name, price]] of items) {
+    assert.equal(items[0]![1], 0);
+    for (const [value, price] of items) {
       assert.equal(priceOf(`${kind}:${value}`), price);
-      assert.ok(name && (price === 0 || (price >= 150 && price <= 1500)), value);
+      assert.ok((price === 0 || (price >= 150 && price <= 1500)), value);
     }
   }
   for (const junk of [null, 7, 'x', [], {}, { hat: '__proto__', wings: 5 }]) assert.deepEqual(dress(junk, 'everything'), PLAIN);
-  assert.deepEqual(dress({ hat: 'crown', scarf: 'mint', wings: 'sky', die: 'gold' }, ['die:gold']), { hat: 'none', scarf: 'none', wings: 'sky', die: 'gold' });
+  assert.deepEqual(dress({ hat: 'crown', scarf: 'mint', wings: 'sky', die: 'gold' }, ['die:gold']), { hat: 'none', scarf: 'none', wings: 'sky', plane: 'classic', die: 'gold' });
 });
 
 test('three different featured items, changing weekly, and every paid item gets its turn', () => {
@@ -70,5 +70,5 @@ test('three different featured items, changing weekly, and every paid item gets 
     assert.notDeepEqual(featured(now + 7 * DAY), three);
     for (const id of three) { assert.ok(priceOf(id)! > 0); seen.add(id); }
   }
-  assert.equal(seen.size, KINDS.flatMap((k) => Object.values(CATALOGUE[k])).filter(([, p]) => p > 0).length);
+  assert.equal(seen.size, KINDS.flatMap((k) => Object.values(CATALOGUE[k])).filter((p) => p > 0).length);
 });
