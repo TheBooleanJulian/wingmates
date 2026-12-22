@@ -65,17 +65,20 @@ export class Store {
     return this.change(id, async (w) => soloFinish(w, place, this.now()), () => ['solo', String(this.now())]);
   }
 
-  /** A bonus code: once per wallet, and only as many times in all as it allows. */
+  /** A bonus code: anyone can use it, once each unless it's repeatable, and up to `max_uses` times in all if that's set. */
   redeem(id: string, code: string): Promise<Redeemed> {
+    let ref = code;
     return this.change<Redeemed>(id, async (w, tx) => {
-      if (await this.seen(tx, id, 'code', code)) return { result: 'used', buttons: w.buttons };
+      const again = await this.seen(tx, id, 'code', code);
+      if (again) ref = `${code} ${crypto.randomUUID()}`;
+      if (again && !(await tx`select 1 from wingmates.codes where code = ${code} and repeatable`).length) return { result: 'used', buttons: w.buttons };
       const [bonus] = await tx<{ buttons: number }[]>`
         update wingmates.codes set uses = uses + 1
-        where code = ${code} and uses < max_uses and (expires_at is null or expires_at > now()) returning buttons`;
+        where code = ${code} and (max_uses is null or uses < max_uses) and (expires_at is null or expires_at > now()) returning buttons`;
       if (!bonus) return { result: 'unknown', buttons: w.buttons };
       w.buttons += bonus.buttons;
       return { result: 'ok', buttons: w.buttons };
-    }, () => ['code', code]);
+    }, () => ['code', ref]);
   }
 
   private async read(sql: Sql | Tx, id: string, lock = false): Promise<Wallet | null> {

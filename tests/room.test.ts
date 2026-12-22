@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyMove, applyRoll, legalMoves, type GameEvent, type GameState, type Seat } from '../engine/index.ts';
 import { checksum, cleanName, parseClient, parseCode, type ClientMsg, type ServerMsg } from '../shared/protocol.ts';
-import type { Outfit } from '../shared/shop.ts';
+import type { Outfit, Table } from '../shared/shop.ts';
 import { ONLINE, playTime } from '../shared/timing.ts';
 import { Room, newRoom } from '../server/room.ts';
 
-const outfit = { hat: 'none', scarf: 'none', wings: 'cream', die: 'ivory' } as const;
+const outfit = { hat: 'none', scarf: 'none', wings: 'cream', plane: 'classic', die: 'ivory' } as const;
+const birch = 'birch' as const;
 
 /** A room with a clock we control, and everything it sent. */
 function table(seed = 1, open: 'private' | 'public' = 'private') {
@@ -24,8 +25,8 @@ function table(seed = 1, open: 'private' | 'public' = 'private') {
     sent,
     get d() { return room.data; },
     get now() { return now; },
-    join(name: string, seat: Seat, token?: string, wallet?: { id: string; owned: string[] }, wear: Outfit = outfit) {
-      const r = room.join({ t: 'join', name, seat, outfit: wear, ...(token ? { token } : {}) }, wallet);
+    join(name: string, seat: Seat, token?: string, wallet?: { id: string; owned: string[] }, wear: Outfit = outfit, cloth: Table = birch) {
+      const r = room.join({ t: 'join', name, seat, outfit: wear, table: cloth, ...(token ? { token } : {}) }, wallet);
       return 'id' in r ? r.id : r.error;
     },
     say: (id: number, msg: ClientMsg, owned?: string[]) => room.handle(id, msg, owned),
@@ -93,8 +94,8 @@ test('one person against one bot sit opposite each other', () => {
 
 test('you cannot take a seat, or change outfit, once the game is on', () => {
   const { t, ana } = duel();
-  t.say(ana, { t: 'me', name: 'X', seat: 2, outfit });
-  t.say(ana, { t: 'me', name: 'X', seat: 1, outfit });
+  t.say(ana, { t: 'me', name: 'X', seat: 2, outfit, table: birch });
+  t.say(ana, { t: 'me', name: 'X', seat: 1, outfit, table: birch });
   assert.deepEqual(t.d.players.map((p) => [p.name, p.seat]), [['Ana', 0], ['Ben', 2]]);
 });
 
@@ -228,7 +229,7 @@ test('messages: only well-formed ones get through', () => {
   assert.equal(parseClient(new ArrayBuffer(4)), null);
   assert.deepEqual(parseClient('{"t":"roll","seq":3,"value":6}'), { t: 'roll', seq: 3 }, 'a client cannot suggest its own roll');
   for (const t of ['start', 'sync', 'leave']) assert.deepEqual(parseClient(JSON.stringify({ t })), { t });
-  assert.deepEqual(parseClient(JSON.stringify({ t: 'join', name: ' Ana ', seat: 1, outfit, token: 'k' })), { t: 'join', name: 'Ana', seat: 1, outfit, token: 'k' });
+  assert.deepEqual(parseClient(JSON.stringify({ t: 'join', name: ' Ana ', seat: 1, outfit, token: 'k' })), { t: 'join', name: 'Ana', seat: 1, outfit, table: birch, token: 'k' });
 });
 
 test('names are trimmed, stripped of control characters and capped; codes forgive spacing and case', () => {
@@ -266,15 +267,15 @@ const purse = (id: string, owned: string[] = []) => ({ id, owned });
 
 test('clothes you do not own come off, and ones you just bought go on', () => {
   const t = table();
-  const fancy: Outfit = { hat: 'crown', scarf: 'mint', wings: 'sky', die: 'gold' };
+  const fancy: Outfit = { hat: 'crown', scarf: 'mint', wings: 'sky', plane: 'classic', die: 'gold' };
   const ana = t.join('Ana', 0, undefined, purse('w1', ['scarf:mint']), fancy) as number;
-  assert.deepEqual(t.d.players[0]!.outfit, { hat: 'none', scarf: 'mint', wings: 'sky', die: 'ivory' });
-  t.say(ana, { t: 'me', name: 'Ana', seat: 0, outfit: fancy });
+  assert.deepEqual(t.d.players[0]!.outfit, { hat: 'none', scarf: 'mint', wings: 'sky', plane: 'classic', die: 'ivory' });
+  t.say(ana, { t: 'me', name: 'Ana', seat: 0, outfit: fancy, table: birch });
   assert.equal(t.d.players[0]!.outfit.hat, 'none');
-  t.say(ana, { t: 'me', name: 'Ana', seat: 0, outfit: fancy }, ['scarf:mint', 'hat:crown']);
+  t.say(ana, { t: 'me', name: 'Ana', seat: 0, outfit: fancy, table: birch }, ['scarf:mint', 'hat:crown']);
   assert.equal(t.d.players[0]!.outfit.hat, 'crown');
   t.join('Ben', 1, undefined, undefined, fancy);
-  assert.deepEqual(t.d.players[1]!.outfit, { hat: 'none', scarf: 'none', wings: 'sky', die: 'ivory' }, 'no wallet, only free things');
+  assert.deepEqual(t.d.players[1]!.outfit, { hat: 'none', scarf: 'none', wings: 'sky', plane: 'classic', die: 'ivory' }, 'no wallet, only free things');
 });
 
 test('a public game starts by itself after 20 seconds, with bots in the empty seats', () => {
@@ -282,7 +283,7 @@ test('a public game starts by itself after 20 seconds, with bots in the empty se
   assert.ok(t.joinable());
   const a = t.join('rude words', 0) as number;
   assert.match(t.d.players[0]!.name, /^[A-Z][a-z]+ [A-Z][a-z]+$/);
-  t.say(a, { t: 'me', name: 'rude words', seat: 1, outfit });
+  t.say(a, { t: 'me', name: 'rude words', seat: 1, outfit, table: birch });
   assert.doesNotMatch(t.d.players[0]!.name, /rude/);
   assert.equal(t.last(a, 'room')!.room.host, null);
   t.say(a, { t: 'start' }); t.say(a, { t: 'table', bots: 3, level: 'easy' });
@@ -374,4 +375,19 @@ test('pay that could not be delivered keeps an empty room alive for days, trying
   assert.ok(next > 60_000 && next <= 10 * 60_000, `next try in ${next} ms`);
   t.t.d.owed = [];
   assert.ok(t.t.wake()! <= t.t.now, 'once paid it can go');
+});
+
+test("a private game is played on the host's table, if they own it; public games leave it to each player", () => {
+  const t = table(), wallet = (id: string, owned: string[]) => ({ id, owned });
+  const ana = t.join('Ana', 0, undefined, wallet('w1', ['table:sakura']), outfit, 'sakura') as number, ben = t.join('Ben', 2, undefined, wallet('w2', []), outfit, 'marble') as number;
+  const seen = () => t.last(ben as number, 'room')!.room.table;
+  assert.equal(seen(), 'sakura');
+  t.say(ana, { t: 'me', name: 'Ana', seat: 0, outfit, table: 'stars' });
+  assert.equal(seen(), 'birch', 'not owned');
+  t.say(ana, { t: 'me', name: 'Ana', seat: 0, outfit, table: 'stars' }, ['table:stars']);
+  assert.equal(seen(), 'stars', 'just bought');
+  t.say(ana, { t: 'start' });
+  assert.equal(t.last(ben as number, 'game')!.table, 'stars');
+  t.say(ana, { t: 'leave' });
+  assert.equal(seen(), 'stars', 'the game keeps its table when the host goes');
 });

@@ -6,34 +6,28 @@ import { parseCode, type RoomView } from '../../shared/protocol.ts';
 import { T } from '../../shared/timing.ts';
 import { Clock } from './clock.ts';
 import { Director, type Decision } from './director.ts';
-import { Net, savedRoom, type Lost } from './net.ts';
-import { CATALOGUE, dress, owns, type Outfit, type Paid } from '../../shared/shop.ts';
+import { Net, savedRoom } from './net.ts';
+import { BARE_TABLE, CATALOGUE, dress, owns, type Outfit, type Paid, type Table } from '../../shared/shop.ts';
 import { Purse } from './purse.ts';
 import { Sounds } from './sound.ts';
 import { load, store } from './save.ts';
 import { Die, Stage, world } from './stage.ts';
 import { ToyBox, type Toy } from './toys.ts';
-import { Hud, LEVELS, Menu, fail, payText, setScreen } from './ui.ts';
+import { Hud, Menu, fail, nameIn, payText, setScreen } from './ui.ts';
+import { isLang, w } from './lang/index.ts';
 
 // Test hooks: ?auto plays your seat with a bot, ?speed=20 hurries, ?seed=39 fixes the dice (local games only).
 const query = new URLSearchParams(location.search);
 const auto = query.has('auto');
 const newSeed = () => (query.has('seed') ? Number(query.get('seed')) >>> 0 : crypto.getRandomValues(new Uint32Array(1))[0]!);
 
-const LOST: Record<Lost, string> = {
-  'not-found': "That room doesn't exist. Check the code, or create a new room.",
-  full: 'That room already has four players.',
-  started: 'That game has already started. Ask to join the next one.',
-  busy: 'That room has too many connections. Try again in a minute.',
-  unreachable: "Can't reach the game server. Check your connection and try again.",
-  replaced: 'This room is now open in another tab.',
-};
-
+const still = matchMedia('(prefers-reduced-motion: reduce)');
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const base = import.meta.env.BASE_URL;
 
 async function boot(): Promise<void> {
-  const save = load();
+  const save = load(), asked = query.get('lang'); // ?lang=zh-Hant opens the game in that language
+  if (isLang(asked)) save.lang = asked;
   const stage = new Stage(canvas), box = new ToyBox(), clock = new Clock(), hud = new Hud(), purse = new Purse(), sounds = new Sounds(save.sound);
   const speed = Number(query.get('speed')) || 1;
   clock.speed = speed;
@@ -61,7 +55,7 @@ async function boot(): Promise<void> {
   /** Everyone, or in a room just the toys people have picked. */
   const showLineup = () => {
     const look = menu.look();
-    stage.setTable(look.table);
+    stage.setTable(look.tab === 'table' ? look.table : room?.view.table ?? look.table); // the host's, unless you're choosing your own
     if (look.tab === 'die') {
       stage.die.dress(look.outfit.die);
       stage.die.display(new THREE.Vector3(lineX(save.seat) + 1.05, 0, 7));
@@ -100,12 +94,14 @@ async function boot(): Promise<void> {
     return best;
   };
 
+  const left = savedRoom();
+  const drawRejoin = () => { if (left) document.querySelector('#rejoin')!.textContent = w().goBack(left.code); };
   const menu = new Menu(save, {
     changed: () => {
       store(save);
       showLineup();
       hopAt = time;
-      if (room) net?.send({ t: 'me', name: save.name, seat: save.seat, outfit: save.outfits[save.seat]! });
+      if (room) net?.send({ t: 'me', name: save.name, seat: save.seat, outfit: save.outfits[save.seat]!, table: save.table });
     },
     trying: () => { showLineup(); hopAt = time; },
     buy: async (item) => {
@@ -120,6 +116,7 @@ async function boot(): Promise<void> {
       menu.setWallet(purse.view);
       return r;
     },
+    spoken: () => { store(save); drawRejoin(); hud.sound(save.sound, toggleSound); },
     startLocal: () => void startLocal(),
     queue: () => join({ queue: true }),
     join: (code) => join(code),
@@ -202,13 +199,13 @@ async function boot(): Promise<void> {
   }
 
   /** Sets the table and plays a game to the end; null if it was stopped. */
-  async function play(state: GameState, outfits: Outfit[], me: Seat | null, labels: string[], decide: (g: Director) => Promise<Decision>): Promise<GameState | null> {
+  async function play(state: GameState, outfits: Outfit[], table: Table, me: Seat | null, labels: string[], decide: (g: Director) => Promise<Decision>): Promise<GameState | null> {
     game?.stop();
     clock.clear();
     clock.rush = false;
     menu.wardrobe(false);
     clearLineup();
-    stage.setTable(save.table);
+    stage.setTable(table);
     hud.closeDialogs();
     hud.paid('');
     hud.begin(state.seats, me, labels);
@@ -237,13 +234,13 @@ async function boot(): Promise<void> {
   async function startLocal(): Promise<void> {
     const seats = [save.seat, ...opponents(save.seat, save.opponents)].sort();
     const me = auto ? null : save.seat, seed = newSeed();
-    const any = (kind: 'hat' | 'scarf' | 'wings', n: number) => { const all = Object.keys(CATALOGUE[kind]); return all[n % all.length]; };
-    const outfits: Outfit[] = save.outfits.map((o, i) => (i === save.seat ? o : dress({ hat: any('hat', seed + i * 3), scarf: any('scarf', (seed >>> 5) + i), wings: any('wings', (seed >>> 3) + i) }, 'everything')));
+    const any = (kind: keyof Outfit, n: number) => { const all = Object.keys(CATALOGUE[kind]); return all[n % all.length]; };
+    const outfits: Outfit[] = save.outfits.map((o, i) => (i === save.seat ? o : dress({ hat: any('hat', seed + i * 3), scarf: any('scarf', (seed >>> 5) + i), wings: any('wings', (seed >>> 3) + i), plane: any('plane', (seed >>> 7) + i), die: any('die', (seed >>> 9) + i * 3) }, 'everything')));
     purse.soloStart();
-    const labels = [0, 1, 2, 3].map((s) => (s === me ? 'You' : `${LEVELS[save.level]} bot`));
+    const labels = [0, 1, 2, 3].map((s) => (s === me ? w().you : w().bot(w().levels[save.level])));
     let dice = seedRng(seed), mind = seedRng(seed ^ 0x5bd1e995);
 
-    const end = await play(createGame(seats, {}, seats[seed % seats.length]), outfits, me, labels, async (g) => {
+    const end = await play(createGame(seats, {}, seats[seed % seats.length]), outfits, save.table, me, labels, async (g) => {
       const mine = g.state.turn === me;
       if (g.state.phase === 'roll') {
         if (mine) await askRoll(g); else await clock.wait(T.botPause);
@@ -261,7 +258,7 @@ async function boot(): Promise<void> {
       return { plane };
     });
     if (!end) return;
-    hud.results(end, { label: 'Play again', go: () => void startLocal() }, { label: 'Menu', go: toMenu });
+    hud.results(end, { label: w().playAgain, go: () => void startLocal() }, { label: w().menu, go: toMenu }, toMenu);
     const played = game, paid = me === null ? null : await purse.soloFinish(end.placements.indexOf(me) + 1);
     if (game === played) showPay(paid);
   }
@@ -281,19 +278,20 @@ async function boot(): Promise<void> {
   const personAt = (seat: Seat) => room?.view.players.find((p) => p.seat === seat);
   const labelOf = (seat: Seat): string => {
     const p = personAt(seat);
-    if (!p) return `${LEVELS[room?.view.level ?? 'normal']} bot`;
-    return seat === room!.you ? 'You' : p.here ? p.name : `${p.name} (away)`;
+    if (!p) return w().bot(w().levels[room?.view.level ?? 'normal']);
+    const name = nameIn(room!.view, p.name);
+    return seat === room!.you ? w().you : p.here ? name : `${name} (${w().away})`;
   };
 
   function join(to: ConstructorParameters<typeof Net>[0]): void {
     menu.connecting(true);
     menu.wardrobe(false);
     owedNews = null;
-    const n: Net = new Net(to, { name: save.name, seat: save.seat, outfit: save.outfits[save.seat]!, wallet: purse.key }, {
+    const n: Net = new Net(to, { name: save.name, seat: save.seat, outfit: save.outfits[save.seat]!, table: save.table, wallet: purse.key }, {
       room: (view, you) => {
         if (view.open === 'public' && view.phase === 'lobby' && view.startsIn === null && !game) { // back after the end
           leaveRoom();
-          return menu.note('That game has finished.');
+          return menu.note(w().finished);
         }
         room = { view, you };
         setUrl(view.code);
@@ -306,7 +304,7 @@ async function boot(): Promise<void> {
         menu.note();
         menu.setRoom(room);
       },
-      game: (state, outfits) => void playOnline(n, state, outfits),
+      game: (state, outfits, table) => void playOnline(n, state, outfits, table),
       paid: (p) => {
         purse.paid(p);
         if (document.querySelector<HTMLDialogElement>('#results')!.open) showPay(p); else owedNews = p; // the table is still catching up
@@ -314,7 +312,7 @@ async function boot(): Promise<void> {
       link: (up) => hud.link(up),
       lost: (why) => {
         leftRoom();
-        menu.note(LOST[why]);
+        menu.note(w().lost[why]);
       },
     });
     net = n;
@@ -335,14 +333,14 @@ async function boot(): Promise<void> {
     toMenu();
   }
 
-  async function playOnline(n: Net, state: GameState, outfits: Outfit[]): Promise<void> {
-    const end = await play(state, outfits, n.you, [0, 1, 2, 3].map((s) => labelOf(s as Seat)), async (g) => {
+  async function playOnline(n: Net, state: GameState, outfits: Outfit[], table: Table | null): Promise<void> {
+    const end = await play(state, outfits, table ?? save.table, n.you, [0, 1, 2, 3].map((s) => labelOf(s as Seat)), async (g) => {
       const d = await n.next(() => {
         clock.speed = speed;
         const { turn, phase, die } = g.state;
         if (turn !== n.you) {
           const p = personAt(turn);
-          if (p?.here) hud.status(`Waiting for ${p.name} to ${phase === 'roll' ? 'roll' : 'move'}.`);
+          if (p?.here) hud.status((phase === 'roll' ? w().waitRoll : w().waitMove)(nameIn(room!.view, p.name)));
         } else if (auto) {
           const act = phase === 'roll' ? { t: 'roll' } as const : { t: 'move', plane: chooseMove(g.state, 'normal', newSeed())[0] } as const;
           void clock.wait(T.botPause).then(() => n.act(act));
@@ -358,8 +356,8 @@ async function boot(): Promise<void> {
       return d;
     });
     if (!end || net !== n) return;
-    if (room?.view.open === 'public') hud.results(end, { label: 'Find another game', go: () => { leaveRoom(); join({ queue: true }); } }, { label: 'Menu', go: leaveRoom });
-    else hud.results(end, { label: 'Back to the room', go: toMenu }, { label: 'Leave', go: leaveRoom });
+    if (room?.view.open === 'public') hud.results(end, { label: w().another, go: () => { leaveRoom(); join({ queue: true }); } }, { label: w().menu, go: leaveRoom }, leaveRoom);
+    else hud.results(end, { label: w().backToRoom, go: toMenu }, { label: w().leave, go: leaveRoom }, toMenu);
     if (owedNews) showPay(owedNews);
     owedNews = null;
   }
@@ -385,11 +383,14 @@ async function boot(): Promise<void> {
     menu.tick(now);
     game?.tick(now);
     game?.toys.flat().forEach((t) => t.update(dt));
-    const left = net?.deadline && game && game.state.turn === net.you && !net.waiting ? Math.ceil((net.deadline - now) / 1000) : null;
-    hud.timer(left !== null && left <= 10 ? `Plays for you in ${Math.max(0, left)} s` : '');
+    const secs = net?.deadline && game && game.state.turn === net.you && !net.waiting ? Math.ceil((net.deadline - now) / 1000) : null;
+    hud.timer(secs !== null && secs <= 10 ? w().playsForYou(Math.max(0, secs)) : '');
+    const tab = game ? null : menu.look().tab, turning = tab === 'plane' || tab === 'wings'; // so you can see it from behind too
     lineup.forEach((t, i) => {
       if (!t) return;
       t.update(dt);
+      const rest = -0.12 * (i - 1.5);
+      if (turning && i === save.seat) t.root.rotation.y += still.matches ? 0 : dt * 0.9; else t.root.rotation.y = rest;
       const age = time - hopAt;
       if (i === save.seat && hopAt >= 0 && age < 0.5) {
         t.root.position.y = 0.5 * Math.sin((age / 0.5) * Math.PI);
@@ -408,25 +409,25 @@ async function boot(): Promise<void> {
     if (!ok) return;
     const owned = purse.view!.owned;
     save.outfits = save.outfits.map((o) => dress(o, owned));
-    if (!owns(owned, `table:${save.table}`)) save.table = 'oak';
+    if (!owns(owned, `table:${save.table}`)) save.table = BARE_TABLE;
     store(save);
     menu.setWallet(purse.view);
     if (!game) showLineup();
   });
 
   // A link with a room code: straight back in if this browser has a seat there, otherwise ready to join.
-  const linked = parseCode(query.get('room') ?? ''), mine = savedRoom();
+  const linked = parseCode(query.get('room') ?? ''), mine = left;
   if (linked) {
     menu.prefill(linked);
     if (mine?.code === linked) join(linked);
   } else if (mine) {
     const b = document.querySelector<HTMLButtonElement>('#rejoin')!;
-    b.textContent = `Go back to room ${mine.code}`;
+    drawRejoin();
     b.hidden = false;
     b.onclick = () => { b.hidden = true; join(mine.code); };
   }
 
-  if (query.has('test')) Object.assign(window, { wingmates: { stage, clock, query, hud, menu, purse, sounds, get game() { return game; }, get net() { return net; }, start: startLocal } });
+  if (query.has('test')) Object.assign(window, { wingmates: { w, save, stage, clock, query, hud, menu, purse, sounds, get game() { return game; }, get net() { return net; }, start: startLocal } });
   if (auto && query.has('go')) void startLocal();
 }
 
@@ -437,5 +438,5 @@ function landing(state: GameState, seat: Seat, plane: number): number {
 
 boot().catch((e: unknown) => {
   console.error(e);
-  fail('The 3D table could not start. Try a current Chrome, Edge, Safari or Firefox with hardware acceleration on.');
+  fail(w().no3d);
 });

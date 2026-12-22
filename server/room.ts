@@ -5,8 +5,8 @@ import {
   type Difficulty, type GameState, type Result, type Seat,
 } from '../engine/index.ts';
 import { ONLINE, T, playTime } from '../shared/timing.ts';
-import { CATALOGUE, dress, type Outfit } from '../shared/shop.ts';
-import { checksum, type Act, type ClientMsg, type ErrorCode, type RoomView, type ServerMsg } from '../shared/protocol.ts';
+import { CATALOGUE, dress, tableFor, type Outfit, type Table } from '../shared/shop.ts';
+import { GIVEN, checksum, type Act, type ClientMsg, type ErrorCode, type RoomView, type ServerMsg } from '../shared/protocol.ts';
 
 export interface Player {
   id: number;
@@ -14,6 +14,8 @@ export interface Player {
   seat: Seat;
   name: string;
   outfit: Outfit;
+  /** What they'd lay out as the host. */
+  table: Table;
   awayAt: number | null;
   /** Where their Buttons go: the wallet's id, never its key. Null for someone without one. */
   wallet: string | null;
@@ -47,6 +49,8 @@ export interface RoomData {
   game: GameState | null;
   seq: number;
   outfits: Outfit[];
+  /** The table this game is played on: the host's when it started. */
+  table: Table | null;
   /** When the table has finished showing the last step. */
   readyAt: number;
   /** Since when nobody has been here. */
@@ -65,15 +69,12 @@ export interface RoomIO {
 
 export const newRoom = (code: string, now: number, open: RoomData['open'] = 'private'): RoomData => ({
   code, open, born: now, startAt: null, spent: false, owed: [], phase: 'lobby', players: [], nextId: 1, bots: 0, level: 'normal',
-  games: 0, game: null, seq: 0, outfits: [], readyAt: 0, emptyAt: now,
+  games: 0, game: null, seq: 0, outfits: [], table: null, readyAt: 0, emptyAt: now,
 });
 
 const SEATS: Seat[] = [0, 1, 2, 3];
 /** Paying failed (the database is away): try again this often, less often once everyone has left, and give up after days. */
 const RETRY_PAY = 15_000, RETRY_EMPTY = 10 * 60_000, KEEP_OWED = 3 * 24 * 3600_000;
-/** Strangers get a name from here, so nobody can write to them through a name. */
-const FIRST = ['Sunny', 'Cosy', 'Merry', 'Sleepy', 'Brave', 'Fluffy', 'Lucky', 'Gentle', 'Jolly', 'Snug', 'Breezy', 'Bouncy'];
-const SECOND = ['Otter', 'Panda', 'Robin', 'Koala', 'Finch', 'Fox', 'Hedgehog', 'Seal', 'Badger', 'Puffin', 'Mole', 'Deer'];
 
 export class Room {
   readonly data: RoomData;
@@ -97,7 +98,7 @@ export class Room {
       if (!free.length) return { error: 'full' };
       p = {
         id: d.nextId++, token: this.io.token(), name: d.open === 'public' ? this.givenName() : msg.name,
-        outfit: dress(msg.outfit, wallet?.owned ?? []), seat: free.includes(msg.seat) ? msg.seat : free[0]!, awayAt: null,
+        outfit: dress(msg.outfit, wallet?.owned ?? []), table: tableFor(msg.table, wallet?.owned ?? []), seat: free.includes(msg.seat) ? msg.seat : free[0]!, awayAt: null,
         wallet: wallet?.id ?? null, owned: wallet?.owned ?? [], acts: 0, covered: 0,
       };
       d.players.push(p);
@@ -163,6 +164,7 @@ export class Room {
         if (msg.seat === p.seat || this.freeSeats().includes(msg.seat)) p.seat = msg.seat;
         if (d.open === 'private') p.name = msg.name;
         p.outfit = dress(msg.outfit, p.owned);
+        p.table = tableFor(msg.table, p.owned);
         return this.tellRoom();
       case 'table':
         if (!lobby || this.host() !== p) return;
@@ -201,7 +203,8 @@ export class Room {
     if (taken.length === 1) free.sort((a, b) => Number((b - taken[0]! + 4) % 4 === 2) - Number((a - taken[0]! + 4) % 4 === 2));
     const seats = [...taken, ...free.slice(0, d.bots)].sort();
     d.outfits = SEATS.map((s) => d.players.find((p) => p.seat === s)?.outfit
-      ?? { hat: this.any('hat'), scarf: this.any('scarf'), wings: this.any('wings'), die: 'ivory' });
+      ?? { hat: this.any('hat'), scarf: this.any('scarf'), wings: this.any('wings'), plane: this.any('plane'), die: this.any('die') });
+    d.table = this.host()?.table ?? null;
     for (const p of d.players) [p.acts, p.covered] = [0, 0];
     d.game = createGame(seats, {}, this.pick(seats));
     d.phase = 'playing';
@@ -333,12 +336,12 @@ export class Room {
 
   private givenName(): string {
     for (;;) {
-      const name = `${this.pick(FIRST)} ${this.pick(SECOND)}`;
+      const name = `${this.pick(GIVEN.first)} ${this.pick(GIVEN.second)}`;
       if (!this.data.players.some((p) => p.name === name)) return name;
     }
   }
 
-  private any<K extends 'hat' | 'scarf' | 'wings'>(kind: K): Outfit[K] {
+  private any<K extends keyof Outfit>(kind: K): Outfit[K] {
     return this.pick(Object.keys(CATALOGUE[kind])) as Outfit[K];
   }
 
@@ -354,6 +357,7 @@ export class Room {
     const d = this.data;
     return {
       code: d.code, open: d.open, startsIn: d.startAt === null || d.spent || d.phase === 'playing' ? null : Math.max(0, d.startAt - this.io.now()), phase: d.phase, bots: d.bots, level: d.level, host: this.host()?.seat ?? null,
+      table: (d.phase === 'playing' ? d.table : this.host()?.table) ?? null,
       players: d.players.map(({ seat, name, outfit, awayAt }) => ({ seat, name, outfit, here: awayAt === null })),
     };
   }
@@ -365,6 +369,6 @@ export class Room {
 
   private sendGame(id: number): void {
     const d = this.data;
-    this.io.send(id, { t: 'game', id: d.games, seq: d.seq, state: d.game!, outfits: d.outfits, left: this.left() });
+    this.io.send(id, { t: 'game', id: d.games, seq: d.seq, state: d.game!, outfits: d.outfits, table: d.table ?? null, left: this.left() });
   }
 }

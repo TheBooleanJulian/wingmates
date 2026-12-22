@@ -5,11 +5,13 @@ Idea by M7Cat. Spec: [docs/GDD.md](docs/GDD.md). Rulings the spec left open: [do
 
 **Play:** https://wingmates.thebooleanjulian.dev
 
-**Status:** M5, released on the web. Release checks: [docs/release.md](docs/release.md). Open items: [pending.md](pending.md).
+**Status:** v1.1.0, on the web. In English, 简体中文 and 繁體中文. Release checks: [docs/release.md](docs/release.md). Open items: [pending.md](pending.md).
 
 ## Screenshots
 
 ![Menu with the four plush characters on the board](docs/screenshots/menu.jpg)
+
+![The wardrobe in Simplified Chinese, trying on balloons](docs/screenshots/shop.jpg)
 
 ![A game in progress, camera low while planes move](docs/screenshots/game.jpg)
 
@@ -20,7 +22,7 @@ Idea by M7Cat. Spec: [docs/GDD.md](docs/GDD.md). Rulings the spec left open: [do
 ## What it does
 
 - Join a public game: it starts 20 seconds after the first player arrives, with bots in the empty seats, and everyone gets a made-up name
-- Finished games earn Buttons, spent on hats, scarves, wings, dice and tablecloths. Looks only, and other players see them (except your table)
+- Finished games earn Buttons, spent on hats, scarves, wings, plane parts, dice and tables. Looks only, and other players see them. Private rooms are played on the host's table; in public games everyone sees their own
 - Play with friends: create a room, share the link or its 6-character code, and fill empty seats with bots
 - Drop out and come back: your seat is kept, and a bot covers for you after 8 seconds. Turns have a 30-second timer
 - Pick a character (Butter, Kaya, Taro or Lychee), and dress each one differently; your choices are remembered in the browser
@@ -76,9 +78,13 @@ The game has its own felt-and-paper look rather than the Unified UI (it's a `the
 checksum; browsers replay the step with the same rules engine and ask for a fresh copy if the checksum differs. A player is known
 only by a random token kept in their browser: no accounts, and rooms are deleted 30 minutes after the last person leaves.
 
+**Languages.** Each is one file in `client/src/lang` with the same shape as `en.ts`; `index.ts` lists them. The first visit follows the browser's language, and `?lang=zh-Hant` opens
+the game in one. To add one, copy `zh-hans.ts` and translate it: the compiler and `tests/lang.test.ts` point out anything missing.
+
 **Buttons.** Wallets are in Postgres (Supabase, schema `wingmates`), filed under a hash of a random key kept in the player's browser, so clearing
 the browser's data loses access. If the database is away, games go on and rooms pay for up to 3 days once it's back.
-To hand out Buttons, add a row to `wingmates.codes` with a number of `buttons`; the code is made up for you and works once unless you raise `max_uses`.
+To hand out Buttons, add a row to `wingmates.codes` with a number of `buttons`; write your own `code` (6 to 32 capitals, digits or dashes) or
+leave it out to get a random one. Anyone can use a code, once each. `max_uses` limits it in all, `expires_at` ends it, and `repeatable` lets the same player use it again and again.
 Players type it in under Dress up. Rooms pay wallets directly when a game ends: once per game, and only players who took at least half of their own turns.
 Games against bots run in the browser, so their result can't be checked; those pay half, at most 10 times a day, and only after 2 minutes.
 

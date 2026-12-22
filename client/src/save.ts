@@ -1,15 +1,19 @@
 import type { Difficulty, Seat } from '../../engine/index.ts';
 import { NAME_LENGTH } from '../../shared/protocol.ts';
-import { CATALOGUE, PLAIN, dress, type Outfit, type Table } from '../../shared/shop.ts';
+import { BARE_TABLE, PLAIN, dress, tableFor, type Outfit, type Table } from '../../shared/shop.ts';
+import { isLang, preferred, type Lang } from './lang/index.ts';
 
 export interface Save {
-  seat: Seat; opponents: 1 | 2 | 3; level: Difficulty; outfits: Outfit[]; table: Table; name: string; mode: 'solo' | 'online'; sound: boolean;
+  seat: Seat; opponents: 1 | 2 | 3; level: Difficulty; outfits: Outfit[]; table: Table; name: string; mode: 'solo' | 'online'; sound: boolean; lang: Lang;
+  /** 2 since the light table became the default; nobody chose the dark one before that. */
+  v: 2;
 }
 
 const KEY = 'wingmates.v1';
 const fresh = (): Save => ({
-  seat: 0, opponents: 3, level: 'normal', outfits: [0, 1, 2, 3].map(() => ({ ...PLAIN })), table: 'oak', name: '', mode: 'solo',
+  seat: 0, opponents: 3, level: 'normal', outfits: [0, 1, 2, 3].map(() => ({ ...PLAIN })), table: BARE_TABLE, name: '', mode: 'solo',
   sound: false, // the GDD wants the web version silent until asked
+  lang: preferred(navigator.languages), v: 2,
 });
 
 export function load(): Save {
@@ -21,7 +25,8 @@ export function load(): Save {
     if (['easy', 'normal', 'hard'].includes(raw.level as string)) save.level = raw.level!;
     if (typeof raw.name === 'string') save.name = raw.name.slice(0, NAME_LENGTH);
     if (raw.mode === 'online') save.mode = 'online';
-    if (Object.hasOwn(CATALOGUE.table, raw.table as string)) save.table = raw.table!;
+    if (raw.v === 2 || raw.table !== 'oak') save.table = tableFor(raw.table, 'everything');
+    if (isLang(raw.lang)) save.lang = raw.lang;
     save.sound = raw.sound === true;
     raw.outfits?.slice(0, 4).forEach((o, i) => { save.outfits[i] = dress(o, 'everything'); }); // checked against the wallet once it loads
   } catch { /* unreadable or blocked storage: start fresh */ }

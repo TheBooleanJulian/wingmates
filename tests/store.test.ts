@@ -58,15 +58,19 @@ test('games against bots keep their limits', opts, async () => {
   await balanced(id);
 });
 
-test('bonus codes: once per wallet, up to their limit, never after they expire', opts, async () => {
-  const s = store(), a = newId(), one = await code(500);
-  assert.match(one, /^[A-F0-9]{10}$/);
-  assert.deepEqual((await Promise.all([s.redeem(a, one), s.redeem(a, one), s.redeem(a, one)])).map((r) => r.result).sort(), ['ok', 'used', 'used']);
-  assert.deepEqual(await s.redeem(newId(), one), { result: 'unknown', buttons: 0 }, 'one use by default');
-  assert.equal((await s.view(a)).buttons, 500);
+test('bonus codes work for everyone, once each; limits, expiry and repeatable codes are kept to', opts, async () => {
+  const s = store(), a = newId(), open = await code(500);
+  assert.match(open, /^[A-F0-9]{10}$/);
+  assert.deepEqual((await Promise.all([s.redeem(a, open), s.redeem(a, open), s.redeem(a, open)])).map((r) => r.result).sort(), ['ok', 'used', 'used']);
+  const crowd = await Promise.all(Array.from({ length: 8 }, () => s.redeem(newId(), open)));
+  assert.ok(crowd.every((r) => r.result === 'ok' && r.buttons === 500), 'any player, no limit by default');
   const three = await code(40, { max_uses: 3 });
-  const crowd = await Promise.all(Array.from({ length: 8 }, () => s.redeem(newId(), three)));
-  assert.equal(crowd.filter((r) => r.result === 'ok').length, 3);
+  const rush = await Promise.all(Array.from({ length: 8 }, () => s.redeem(newId(), three)));
+  assert.equal(rush.filter((r) => r.result === 'ok').length, 3);
+  const word = `MONEYBAGS-${newId().slice(0, 8).toUpperCase()}`;
+  await code(10, { code: word, repeatable: true });
+  for (let i = 0; i < 3; i++) assert.equal((await s.redeem(a, word)).result, 'ok');
+  assert.equal((await s.view(a)).buttons, 530);
   assert.equal((await s.redeem(a, await code(9, { expires_at: new Date(Date.now() - 1000) }))).result, 'unknown');
   assert.equal((await s.redeem(a, "X' OR '1'='1")).result, 'unknown');
   await balanced(a);

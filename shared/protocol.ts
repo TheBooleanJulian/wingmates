@@ -1,8 +1,7 @@
 // What the browser and the server say to each other. The server never trusts a message: everything
 // from a client goes through parseClient().
 import type { Difficulty, GameState, Seat } from '../engine/index.ts';
-import { dress, type Outfit, type Paid } from './shop.ts';
-
+import { dress, tableFor, type Outfit, type Paid, type Table } from './shop.ts';
 
 /** No 0/O, 1/I/L: codes get read out loud. */
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -12,8 +11,8 @@ export const MAX_MESSAGE = 1000;
 
 export type ClientMsg =
   /** `token` is the key to a seat, `wallet` the key to your Buttons. */
-  | { t: 'join'; name: string; seat: Seat; outfit: Outfit; token?: string; wallet?: string }
-  | { t: 'me'; name: string; seat: Seat; outfit: Outfit }
+  | { t: 'join'; name: string; seat: Seat; outfit: Outfit; table: Table; token?: string; wallet?: string }
+  | { t: 'me'; name: string; seat: Seat; outfit: Outfit; table: Table }
   | { t: 'table'; bots: number; level: Difficulty }
   | { t: 'start' }
   /** `seq` is the last step seen, so a click that arrives after the timer already played is ignored. */
@@ -34,7 +33,15 @@ export interface RoomView {
   host: Seat | null;
   bots: number;
   level: Difficulty;
+  /** The host's table. Null in public rooms, where everyone sees their own. */
+  table: Table | null;
 }
+
+/** Strangers get a name made of these, so nobody can write to them through a name. */
+export const GIVEN = {
+  first: ['Sunny', 'Cosy', 'Merry', 'Sleepy', 'Brave', 'Fluffy', 'Lucky', 'Gentle', 'Jolly', 'Snug', 'Breezy', 'Bouncy'],
+  second: ['Otter', 'Panda', 'Robin', 'Koala', 'Finch', 'Fox', 'Hedgehog', 'Seal', 'Badger', 'Puffin', 'Mole', 'Deer'],
+} as const;
 
 export type ErrorCode = 'not-found' | 'full' | 'started' | 'busy';
 export type Act = { roll: number } | { plane: number };
@@ -44,7 +51,7 @@ export type ServerMsg =
   | { t: 'joined'; code: string; token: string }
   | { t: 'room'; room: RoomView; you: Seat }
   /** Full state: at the start, after reconnecting, or on request. */
-  | { t: 'game'; id: number; seq: number; state: GameState; outfits: Outfit[]; left: number | null }
+  | { t: 'game'; id: number; seq: number; state: GameState; outfits: Outfit[]; table: Table | null; left: number | null }
   /** One roll or move. `check` is the checksum of the state after it; `left` is the time the next player has. */
   | { t: 'step'; seq: number; act: Act; check: string; left: number | null }
   /** What the last game earned you. */
@@ -74,7 +81,7 @@ export function parseClient(raw: unknown): ClientMsg | null {
     case 'join':
     case 'me': {
       if (!isSeat(m.seat)) return null;
-      const who = { name: cleanName(m.name), seat: m.seat, outfit: dress(m.outfit, 'everything') };
+      const who = { name: cleanName(m.name), seat: m.seat, outfit: dress(m.outfit, 'everything'), table: tableFor(m.table, 'everything') };
       if (m.t === 'me') return { t: 'me', ...who };
       return {
         t: 'join', ...who,
