@@ -6,3 +6,4 @@ recordings/
 !.env.example
 desktop.ini
 art/board.html
+__pycache__/
