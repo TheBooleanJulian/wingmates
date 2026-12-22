@@ -10,7 +10,7 @@
 ## M2 playtest: Julian and M7Cat
 
 - [ ] Play a full game on a computer and on a real phone (only emulated phone sizes have been tested)
-- [ ] Tune animation lengths and camera in `client/src/timing.ts`
+- [ ] Tune animation lengths and camera in `shared/timing.ts`
 - [ ] Camera stays low for 1.5 s after a move, so it doesn't bob between quick bot turns (`overAfter`). Right feel?
 - [ ] A move plays itself when only one plane can go. Keep?
 

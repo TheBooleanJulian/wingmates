@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import layout from '../../art/layout.json';
 import { stepPoint, type Point, type Seat } from '../../engine/index.ts';
 import { COLOURS, PAPER } from './roster.ts';
-import { CAMERA } from './timing.ts';
+import { CAMERA } from '../../shared/timing.ts';
 
 /** Board point (y up the board) to world space (y up off the table). */
 export const world = (p: Point, y = 0) => new THREE.Vector3(p.x, y, -p.y);

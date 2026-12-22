@@ -45,7 +45,7 @@ Needs Node 22+.
 The board art, Blender scene and rules all read one layout, `engine/board.ts`, so they can't drift apart.
 Characters are addressed by slot (`char_a` to `char_d`), so a design can be swapped without touching the rules.
 
-Playtest tuning lives in one file, `client/src/timing.ts`: every animation length and camera angle.
+Playtest tuning lives in one file, `shared/timing.ts`: every animation length and camera angle.
 Test hooks: `?auto` lets a bot play your seat, `?speed=10` hurries, `?seed=39` fixes the dice.
 
 The game has its own felt-and-paper look rather than the Unified UI (it's a `themed` repo in tbj-brand).

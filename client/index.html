@@ -17,12 +17,26 @@
 <main id="menu" class="patch" hidden>
   <h1 aria-label="Wingmates"></h1>
   <p class="lede">Aeroplane Chess with plush toys.</p>
+  <fieldset id="pick-mode"><legend class="unseen">Play against</legend><div class="options two"></div></fieldset>
+  <section id="room" hidden>
+    <div class="row"><output id="room-code" aria-label="Room code"></output><button id="invite">Copy invite link</button></div>
+    <ul id="people"></ul>
+  </section>
+  <section id="online" hidden>
+    <label class="field">Your name <input id="name" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="Guest"></label>
+    <form id="join" class="row"><input id="code" aria-label="Room code" placeholder="Room code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"><button>Join</button></form>
+    <button id="new-room" hidden>Use another room</button>
+    <button id="rejoin" hidden></button>
+  </section>
   <fieldset id="pick-seat"><legend>Play as</legend><div class="options four"></div></fieldset>
   <fieldset id="pick-hat"><legend>Hat</legend><div class="options two"></div></fieldset>
   <fieldset id="pick-wings"><legend>Wings</legend><div class="options four"></div></fieldset>
+  <fieldset id="pick-bots"><legend>Bots</legend><div class="options four"></div></fieldset>
   <fieldset id="pick-opponents"><legend>Opponents</legend><div class="options three"></div></fieldset>
-  <fieldset id="pick-level"><legend>Bots</legend><div class="options three"></div></fieldset>
+  <fieldset id="pick-level"><legend>Bot skill</legend><div class="options three"></div></fieldset>
+  <p id="note" role="status" hidden></p>
   <button id="start" class="primary">Start game</button>
+  <button id="leave" hidden>Leave room</button>
   <details>
     <summary>How to play</summary>
     <ul>
@@ -42,9 +56,16 @@
   <section id="controls" class="patch">
     <p id="status" role="status"></p>
     <div id="actions"></div>
+    <p id="timer" hidden></p>
   </section>
 </div>
 
+<p id="link" class="patch" role="status" hidden>Reconnecting…</p>
+<dialog id="confirm" class="patch">
+  <h2>Leave this game?</h2>
+  <p>A bot takes over your planes, and you can't come back to this game.</p>
+  <div class="row"><button id="stay" class="primary">Keep playing</button><button id="go">Leave</button></div>
+</dialog>
 <dialog id="results" class="patch">
   <h2></h2>
   <ol></ol>

@@ -1,0 +1,102 @@
+// What the browser and the server say to each other. The server never trusts a message: everything
+// from a client goes through parseClient().
+import type { Difficulty, GameState, Seat } from '../engine/index.ts';
+
+export const HAT_IDS = ['none', 'propeller', 'santa', 'graduation'] as const;
+export const WING_IDS = ['cream', 'cocoa', 'sky', 'night'] as const;
+export type Hat = (typeof HAT_IDS)[number];
+export type Wings = (typeof WING_IDS)[number];
+export interface Outfit { hat: Hat; wings: Wings }
+
+/** No 0/O, 1/I/L: codes get read out loud. */
+export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const CODE_LENGTH = 6;
+export const NAME_LENGTH = 16;
+export const MAX_MESSAGE = 1000;
+
+export type ClientMsg =
+  | { t: 'join'; name: string; seat: Seat; outfit: Outfit; token?: string }
+  | { t: 'me'; name: string; seat: Seat; outfit: Outfit }
+  | { t: 'table'; bots: number; level: Difficulty }
+  | { t: 'start' }
+  /** `seq` is the last step seen, so a click that arrives after the timer already played is ignored. */
+  | { t: 'roll'; seq: number }
+  | { t: 'move'; seq: number; plane: number }
+  | { t: 'sync' }
+  | { t: 'leave' };
+
+export interface PlayerView { seat: Seat; name: string; outfit: Outfit; here: boolean }
+export interface RoomView {
+  code: string;
+  phase: 'lobby' | 'playing';
+  players: PlayerView[];
+  host: Seat | null;
+  bots: number;
+  level: Difficulty;
+}
+
+export type ErrorCode = 'not-found' | 'full' | 'started' | 'busy';
+export type Act = { roll: number } | { plane: number };
+
+export type ServerMsg =
+  /** The token is this player's key to the seat. Only they ever get it. */
+  | { t: 'joined'; code: string; token: string }
+  | { t: 'room'; room: RoomView; you: Seat }
+  /** Full state: at the start, after reconnecting, or on request. */
+  | { t: 'game'; id: number; seq: number; state: GameState; outfits: Outfit[]; left: number | null }
+  /** One roll or move. `check` is the checksum of the state after it; `left` is the time the next player has. */
+  | { t: 'step'; seq: number; act: Act; check: string; left: number | null }
+  | { t: 'error'; code: ErrorCode }
+  | { t: 'replaced' };
+
+const isSeat = (v: unknown): v is Seat => v === 0 || v === 1 || v === 2 || v === 3;
+const isInt = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
+const isLevel = (v: unknown): v is Difficulty => v === 'easy' || v === 'normal' || v === 'hard';
+
+export function cleanName(v: unknown): string {
+  const s = typeof v === 'string' ? v.normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim() : '';
+  return [...s].slice(0, NAME_LENGTH).join('').trim() || 'Guest';
+}
+
+function parseOutfit(v: unknown): Outfit | null {
+  const o = v as Partial<Outfit> | null;
+  if (!o || !HAT_IDS.includes(o.hat as Hat) || !WING_IDS.includes(o.wings as Wings)) return null;
+  return { hat: o.hat!, wings: o.wings! };
+}
+
+/** A well-formed message with only known fields, or null. */
+export function parseClient(raw: unknown): ClientMsg | null {
+  if (typeof raw !== 'string' || raw.length > MAX_MESSAGE) return null;
+  let m: Record<string, unknown>;
+  try { m = JSON.parse(raw) as Record<string, unknown>; } catch { return null; }
+  if (typeof m !== 'object' || m === null) return null;
+  switch (m.t) {
+    case 'join':
+    case 'me': {
+      const outfit = parseOutfit(m.outfit);
+      if (!outfit || !isSeat(m.seat)) return null;
+      const who = { name: cleanName(m.name), seat: m.seat, outfit };
+      if (m.t === 'me') return { t: 'me', ...who };
+      return typeof m.token === 'string' ? { t: 'join', ...who, token: m.token } : { t: 'join', ...who };
+    }
+    case 'table': return isInt(m.bots, 0, 3) && isLevel(m.level) ? { t: 'table', bots: m.bots, level: m.level } : null;
+    case 'roll': return isInt(m.seq, 0, 1e9) ? { t: 'roll', seq: m.seq } : null;
+    case 'move': return isInt(m.seq, 0, 1e9) && isInt(m.plane, 0, 3) ? { t: 'move', seq: m.seq, plane: m.plane } : null;
+    case 'start': case 'sync': case 'leave': return { t: m.t };
+    default: return null;
+  }
+}
+
+/** The code in whatever someone typed or pasted, or null. */
+export function parseCode(text: string): string | null {
+  const s = text.toUpperCase().replace(/[\s-]/g, '');
+  return s.length === CODE_LENGTH && [...s].every((c) => CODE_ALPHABET.includes(c)) ? s : null;
+}
+
+/** Checksum of everything that matters in a game (FNV-1a). Both sides compute it after every step. */
+export function checksum(s: GameState): string {
+  const text = JSON.stringify([s.seats, s.planes, s.turn, s.phase, s.die, s.sixes, s.finished, s.placements]);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(16).padStart(8, '0');
+}

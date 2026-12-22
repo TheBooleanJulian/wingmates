@@ -22,6 +22,8 @@
   },
   "include": [
     "engine",
+    "shared",
+    "server/room.ts",
     "tests",
     "tools",
     "client/src",

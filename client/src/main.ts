@@ -1,17 +1,31 @@
 import * as THREE from 'three';
-import { applyMove, stepPoint, type GameState, type Seat } from '../../engine/index.ts';
+import {
+  applyMove, chooseMove, createGame, legalMoves, nextDie, seedRng, stepPoint, type GameState, type Seat,
+} from '../../engine/index.ts';
+import { parseCode, type RoomView } from '../../shared/protocol.ts';
+import { T } from '../../shared/timing.ts';
 import { Clock } from './clock.ts';
-import { Director } from './director.ts';
+import { Director, type Decision } from './director.ts';
+import { Net, savedRoom, type Lost } from './net.ts';
 import { HATS, WINGS, type Hat, type Outfit, type Wings } from './roster.ts';
 import { load, store } from './save.ts';
 import { Die, Stage, world } from './stage.ts';
 import { ToyBox, type Toy } from './toys.ts';
-import { Hud, Menu, fail, setScreen } from './ui.ts';
+import { Hud, LEVELS, Menu, fail, setScreen } from './ui.ts';
 
-// Test hooks: ?auto plays your seat with a bot, ?speed=20 hurries, ?seed=39 fixes the dice.
+// Test hooks: ?auto plays your seat with a bot, ?speed=20 hurries, ?seed=39 fixes the dice (local games only).
 const query = new URLSearchParams(location.search);
 const auto = query.has('auto');
 const newSeed = () => (query.has('seed') ? Number(query.get('seed')) >>> 0 : crypto.getRandomValues(new Uint32Array(1))[0]!);
+
+const LOST: Record<Lost, string> = {
+  'not-found': "That room doesn't exist. Check the code, or create a new room.",
+  full: 'That room already has four players.',
+  started: 'That game has already started. Ask to join the next one.',
+  busy: 'That room has too many connections. Try again in a minute.',
+  unreachable: "Can't reach the game server. Check your connection and try again.",
+  replaced: 'This room is now open in another tab.',
+};
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const base = import.meta.env.BASE_URL;
@@ -19,10 +33,13 @@ const base = import.meta.env.BASE_URL;
 async function boot(): Promise<void> {
   const save = load();
   const stage = new Stage(canvas), box = new ToyBox(), clock = new Clock(), hud = new Hud();
-  clock.speed = Number(query.get('speed')) || 1;
+  const speed = Number(query.get('speed')) || 1;
+  clock.speed = speed;
   await Promise.all([stage.load(base), box.load(`${base}toys.glb`)]);
 
   let game: Director | null = null;
+  let net: Net | null = null;
+  let room: { view: RoomView; you: Seat } | null = null;
   /** What a tap on the table means right now. */
   let onTap: ((x: number, y: number) => void) | null = null;
   let onHover: ((x: number, y: number) => void) | null = null;
@@ -30,12 +47,25 @@ async function boot(): Promise<void> {
   let choose: (plane: number) => void = () => {};
 
   // ---- menu line-up ----
-  let lineup: Toy[] = [];
-  let hopAt = 0;
+  let lineup: (Toy | null)[] = [];
+  let shown = '';
+  let hopAt = -1;
   const lineX = (seat: number) => (seat - 1.5) * 2;
+  const clearLineup = () => {
+    lineup.forEach((t) => t && stage.scene.remove(t.root));
+    lineup = [];
+    shown = '';
+  };
+  /** Everyone, or in a room just the toys people have picked. */
   const showLineup = () => {
-    lineup.forEach((t) => stage.scene.remove(t.root));
-    lineup = save.outfits.map((o, i) => {
+    const outfits = ([0, 1, 2, 3] as Seat[]).map((i) => (!room || i === save.seat ? save.outfits[i]! : room.view.players.find((p) => p.seat === i)?.outfit ?? null));
+    stage.menuX = lineX(save.seat);
+    const key = JSON.stringify([save.seat, outfits]);
+    if (key === shown) return;
+    clearLineup();
+    shown = key;
+    lineup = outfits.map((o, i) => {
+      if (!o) return null;
       const toy = box.make(i as Seat, o);
       toy.root.scale.setScalar(1.2);
       toy.root.position.set(lineX(i), 0, i === save.seat ? 6 : 5);
@@ -44,8 +74,6 @@ async function boot(): Promise<void> {
       stage.scene.add(toy.root);
       return toy;
     });
-    stage.menuX = lineX(save.seat);
-    hopAt = time;
   };
 
   const screenOf = (p: THREE.Vector3) => {
@@ -64,81 +92,216 @@ async function boot(): Promise<void> {
     return best;
   };
 
-  const menu = new Menu(save, () => { store(save); showLineup(); }, () => start());
+  const menu = new Menu(save, {
+    changed: () => {
+      store(save);
+      showLineup();
+      hopAt = time;
+      if (room) net?.send({ t: 'me', name: save.name, seat: save.seat, outfit: save.outfits[save.seat]! });
+    },
+    startLocal: () => void startLocal(),
+    join: (code) => join(code),
+    startRoom: () => net?.send({ t: 'start' }),
+    leave: () => leaveRoom(),
+    table: (bots, level) => net?.send({ t: 'table', bots, level }),
+  });
   const toMenu = () => {
     game?.stop();
     game = null;
     clock.clear();
     clock.rush = false;
+    clock.speed = speed;
+    hud.timer('');
     stage.view = 'menu';
     showLineup();
     onHover = null;
+    canvas.style.cursor = '';
     onTap = (x, y) => {
-      const hit = nearest(lineup.map((toy, i) => ({ i, toy })), x, y, 0.7);
+      const hit = nearest(lineup.flatMap((toy, i) => (toy ? [{ i, toy }] : [])), x, y, 0.7);
       if (hit !== null && hit !== save.seat) menu.pick(hit as Seat);
     };
     setScreen('menu');
   };
-  hud.onQuit(toMenu);
+  hud.onQuit(() => (net ? hud.confirmLeave(leaveRoom) : toMenu()));
 
-  // ---- game ----
-  const opponents = (seat: Seat, n: number): Seat[] => (n === 1 ? [2] : n === 2 ? [1, 2] : [1, 2, 3]).map((d) => ((seat + d) % 4) as Seat);
+  // ---- asking the player ----
+  const skip = () => { clock.rush = true; };
 
-  async function start(): Promise<void> {
-    const seats = [save.seat, ...opponents(save.seat, save.opponents)].sort();
-    const humans = auto ? [] : [save.seat];
-    const seed = newSeed();
-    const hats = Object.keys(HATS) as Hat[], wings = Object.keys(WINGS) as Wings[];
-    const outfits: Outfit[] = save.outfits.map((o, i) => (i === save.seat ? o : { hat: hats[(seed + i * 3) % 4]!, wings: wings[((seed >>> 3) + i) % 4]! }));
-    lineup.forEach((t) => stage.scene.remove(t.root));
-    lineup = [];
-    hud.begin(seats, humans, save.level);
+  async function askRoll(g: Director): Promise<void> {
+    clock.rush = false;
+    stage.view = 'over';
+    onTap = (x, y) => {
+      const c = screenOf(stage.die.group.position), r = screenOf(stage.die.group.position.clone().setX(stage.die.group.position.x + Die.SIZE));
+      if (stage.die.group.visible && Math.hypot(c.x - x, c.y - y) < Math.max(30, r.x - c.x)) roll();
+    };
+    await hud.askRoll(g.state.sixes > 0, (fn) => { roll = fn; });
+    onTap = skip;
+  }
+
+  async function askMove(g: Director, moves: number[]): Promise<number> {
+    clock.rush = false;
+    stage.view = 'over';
+    const seat = g.state.turn;
+    const toys = moves.map((i) => ({ i, toy: g.toys[seat]![i]! }));
+    const hover = (plane: number | null) => {
+      const spots: Parameters<Stage['showRings']>[0] = toys.map(({ toy }) => ({ at: toy.root.position, seat }));
+      if (plane !== null) spots.push({ at: world(stepPoint(seat, landing(g.state, seat, plane), plane)), seat, solid: true });
+      stage.showRings(spots);
+    };
+    let over: number | null = null;
+    hover(null);
+    onHover = (x, y) => {
+      const hit = nearest(toys, x, y, 0.3);
+      canvas.style.cursor = hit === null ? '' : 'pointer';
+      if (hit !== over) hover(over = hit);
+    };
+    onTap = (x, y) => { const hit = nearest(toys, x, y, 0.3); if (hit !== null) choose(hit); };
+    const plane = await hud.askMove(g.state, moves, hover, (fn) => { choose = fn; });
+    doneAsking();
+    return plane;
+  }
+
+  function doneAsking(): void {
+    hud.cancel();
+    roll = choose = () => {};
+    stage.showRings([]);
+    canvas.style.cursor = '';
+    onHover = null;
+    onTap = skip;
+  }
+
+  /** Sets the table and plays a game to the end; null if it was stopped. */
+  async function play(state: GameState, outfits: Outfit[], me: Seat | null, labels: string[], decide: (g: Director) => Promise<Decision>): Promise<GameState | null> {
+    game?.stop();
+    clock.clear();
+    clock.rush = false;
+    clearLineup();
+    hud.closeDialogs();
+    hud.begin(state.seats, me, labels);
     setScreen('game');
-
-    const skip = () => { clock.rush = true; };
+    onHover = null;
     onTap = skip;
     const g: Director = new Director(stage, clock, box, {
       turn: (seat) => hud.turn(seat),
       say: (e) => hud.say(e),
-      progress: (state) => hud.progress(state),
-      askRoll: async () => {
-        clock.rush = false;
-        onTap = (x, y) => {
-          const c = screenOf(stage.die.group.position), r = screenOf(stage.die.group.position.clone().setX(stage.die.group.position.x + Die.SIZE));
-          if (stage.die.group.visible && Math.hypot(c.x - x, c.y - y) < Math.max(30, r.x - c.x)) roll();
-        };
-        await hud.askRoll(g.state.sixes > 0, (fn) => { roll = fn; });
-        onTap = skip;
-      },
-      askMove: async (seat, moves) => {
-        clock.rush = false;
-        const toys = moves.map((i) => ({ i, toy: g.toys[seat]![i]! }));
-        const hover = (plane: number | null) => {
-          const spots: Parameters<Stage['showRings']>[0] = toys.map(({ toy }) => ({ at: toy.root.position, seat }));
-          if (plane !== null) spots.push({ at: world(stepPoint(seat, landing(g.state, seat, plane), plane)), seat, solid: true });
-          stage.showRings(spots);
-        };
-        let over: number | null = null;
-        hover(null);
-        onHover = (x, y) => {
-          const hit = nearest(toys, x, y, 0.3);
-          canvas.style.cursor = hit === null ? '' : 'pointer';
-          if (hit !== over) hover(over = hit);
-        };
-        onTap = (x, y) => { const hit = nearest(toys, x, y, 0.3); if (hit !== null) choose(hit); };
-        const plane = await hud.askMove(g.state, moves, hover, (fn) => { choose = fn; });
-        stage.showRings([]);
-        canvas.style.cursor = '';
-        onHover = null;
-        onTap = skip;
-        return plane;
-      },
-    }, { seats, humans, level: save.level, outfits, seed });
+      progress: (s) => hud.progress(s),
+      decide: () => decide(g),
+    }, state, outfits);
     game = g;
+    hud.turn(state.turn);
     const end = await g.run();
-    if (!end || game !== g) return;
+    if (!end || game !== g) return null;
     onTap = null;
-    hud.results(end, () => { g.stop(); game = null; void start(); }, toMenu);
+    return end;
+  }
+
+  // ---- on this device, against bots ----
+  const opponents = (seat: Seat, n: number): Seat[] => (n === 1 ? [2] : n === 2 ? [1, 2] : [1, 2, 3]).map((d) => ((seat + d) % 4) as Seat);
+
+  async function startLocal(): Promise<void> {
+    const seats = [save.seat, ...opponents(save.seat, save.opponents)].sort();
+    const me = auto ? null : save.seat, seed = newSeed();
+    const hats = Object.keys(HATS) as Hat[], wings = Object.keys(WINGS) as Wings[];
+    const outfits: Outfit[] = save.outfits.map((o, i) => (i === save.seat ? o : { hat: hats[(seed + i * 3) % 4]!, wings: wings[((seed >>> 3) + i) % 4]! }));
+    const labels = [0, 1, 2, 3].map((s) => (s === me ? 'You' : `${LEVELS[save.level]} bot`));
+    let dice = seedRng(seed), mind = seedRng(seed ^ 0x5bd1e995);
+
+    const end = await play(createGame(seats, {}, seats[seed % seats.length]), outfits, me, labels, async (g) => {
+      const mine = g.state.turn === me;
+      if (g.state.phase === 'roll') {
+        if (mine) await askRoll(g); else await clock.wait(T.botPause);
+        let value: number;
+        [value, dice] = nextDie(dice);
+        return { roll: value };
+      }
+      const moves = legalMoves(g.state, g.state.die!);
+      let plane = moves[0]!;
+      if (!mine) {
+        [plane, mind] = chooseMove(g.state, save.level, mind);
+        await clock.wait(T.botPause);
+      } else if (moves.length > 1) plane = await askMove(g, moves);
+      else await clock.wait(T.onlyMovePause);
+      return { plane };
+    });
+    if (end) hud.results(end, { label: 'Play again', go: () => void startLocal() }, { label: 'Menu', go: toMenu });
+  }
+
+  // ---- online ----
+  const setUrl = (code: string | null) => {
+    const url = new URL(location.href);
+    if (code) url.searchParams.set('room', code); else url.searchParams.delete('room');
+    try { history.replaceState(null, '', url); } catch { /* embedded page without history access */ }
+  };
+  const personAt = (seat: Seat) => room?.view.players.find((p) => p.seat === seat);
+  const labelOf = (seat: Seat): string => {
+    const p = personAt(seat);
+    if (!p) return `${LEVELS[room?.view.level ?? 'normal']} bot`;
+    return seat === room!.you ? 'You' : p.here ? p.name : `${p.name} (away)`;
+  };
+
+  function join(code: string | null): void {
+    menu.connecting(true);
+    const n: Net = new Net(code, { name: save.name, seat: save.seat, outfit: save.outfits[save.seat]! }, {
+      room: (view, you) => {
+        room = { view, you };
+        setUrl(view.code);
+        save.seat = you;
+        if (game) {
+          for (const s of game.state.seats) if (personAt(s) || view.phase === 'playing') hud.label(s, labelOf(s));
+        } else {
+          showLineup();
+        }
+        menu.note();
+        menu.setRoom(room);
+      },
+      game: (state, outfits) => void playOnline(n, state, outfits),
+      link: (up) => hud.link(up),
+      lost: (why) => {
+        leftRoom();
+        menu.note(LOST[why]);
+      },
+    });
+    net = n;
+  }
+
+  function leaveRoom(): void {
+    net?.leave();
+    leftRoom();
+  }
+
+  function leftRoom(): void {
+    net = room = null;
+    setUrl(null);
+    hud.link(true);
+    hud.closeDialogs();
+    menu.note();
+    menu.setRoom(null);
+    toMenu();
+  }
+
+  async function playOnline(n: Net, state: GameState, outfits: Outfit[]): Promise<void> {
+    const end = await play(state, outfits, n.you, [0, 1, 2, 3].map((s) => labelOf(s as Seat)), async (g) => {
+      const d = await n.next(() => {
+        clock.speed = speed;
+        const { turn, phase, die } = g.state;
+        if (turn !== n.you) {
+          const p = personAt(turn);
+          if (p?.here) hud.status(`Waiting for ${p.name} to ${phase === 'roll' ? 'roll' : 'move'}.`);
+        } else if (auto) {
+          const act = phase === 'roll' ? { t: 'roll' } as const : { t: 'move', plane: chooseMove(g.state, 'normal', newSeed())[0] } as const;
+          void clock.wait(T.botPause).then(() => n.act(act));
+        } else if (phase === 'roll') {
+          void askRoll(g).then(() => n.act({ t: 'roll' }));
+        } else {
+          const moves = legalMoves(g.state, die!); // a single choice is played by the server
+          if (moves.length > 1) void askMove(g, moves).then((plane) => n.act({ t: 'move', plane }));
+        }
+      });
+      doneAsking();
+      clock.speed = speed * (n.waiting ? 2.2 : 1); // catch up when the table is behind
+      return d;
+    });
+    if (end && net === n) hud.results(end, { label: 'Back to the room', go: toMenu }, { label: 'Leave', go: leaveRoom });
   }
 
   // ---- input ----
@@ -160,10 +323,13 @@ async function boot(): Promise<void> {
     clock.update(dt * 1000);
     game?.tick(now);
     game?.toys.flat().forEach((t) => t.update(dt));
+    const left = net?.deadline && game && game.state.turn === net.you && !net.waiting ? Math.ceil((net.deadline - now) / 1000) : null;
+    hud.timer(left !== null && left <= 10 ? `Plays for you in ${Math.max(0, left)} s` : '');
     lineup.forEach((t, i) => {
+      if (!t) return;
       t.update(dt);
       const age = time - hopAt;
-      if (i === save.seat && age < 0.5) {
+      if (i === save.seat && hopAt >= 0 && age < 0.5) {
         t.root.position.y = 0.5 * Math.sin((age / 0.5) * Math.PI);
         t.squash(1 + 0.12 * Math.sin((age / 0.5) * Math.PI * 2));
       } else {
@@ -177,8 +343,20 @@ async function boot(): Promise<void> {
   stage.snap();
   stage.renderer.setAnimationLoop(frame);
 
-  if (query.has('test')) Object.assign(window, { wingmates: { stage, clock, query, get game() { return game; }, start } });
-  if (auto && query.has('go')) void start();
+  // A link with a room code: straight back in if this browser has a seat there, otherwise ready to join.
+  const linked = parseCode(query.get('room') ?? ''), mine = savedRoom();
+  if (linked) {
+    menu.prefill(linked);
+    if (mine?.code === linked) join(linked);
+  } else if (mine) {
+    const b = document.querySelector<HTMLButtonElement>('#rejoin')!;
+    b.textContent = `Go back to room ${mine.code}`;
+    b.hidden = false;
+    b.onclick = () => { b.hidden = true; join(mine.code); };
+  }
+
+  if (query.has('test')) Object.assign(window, { wingmates: { stage, clock, query, get game() { return game; }, get net() { return net; }, start: startLocal } });
+  if (auto && query.has('go')) void startLocal();
 }
 
 /** Where a plane would come to rest. */

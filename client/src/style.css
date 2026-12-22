@@ -36,7 +36,23 @@ legend { padding: 0 0 5px; font-weight: 600; font-size: 13px; color: var(--ink-s
 .options label:has(:checked) { background: var(--tint, var(--seat-tint)); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 600; }
 .options label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
 .swatch { width: 13px; height: 13px; border-radius: 50%; background: var(--c); border: 1px solid rgb(0 0 0 / .3); flex: none; }
-#start { width: 100%; margin: 6px 0 10px; }
+#start { width: 100%; margin: 6px 0 10px; position: sticky; bottom: -12px; z-index: 1; box-shadow: 0 0 0 6px var(--paper); }
+#leave, #rejoin, #new-room { width: 100%; margin-bottom: 10px; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+input:not([type="radio"]) { font: inherit; color: var(--ink); background: var(--paper-hi); border: 1.5px solid var(--line); border-radius: 11px; min-height: 44px; padding: 6px 12px; min-width: 0; width: 100%; }
+::placeholder { color: var(--ink-soft); opacity: 1; }
+#online { display: grid; gap: 10px; margin: 0 0 12px; } #online button { margin: 0; }
+.field { font-weight: 600; font-size: 13px; color: var(--ink-soft); } .field input { display: block; margin-top: 5px; font-size: 16px; font-weight: 500; }
+#code { text-transform: uppercase; letter-spacing: .12em; font-size: 16px; } #code::placeholder { text-transform: none; letter-spacing: 0; }
+#note { margin: 8px 0; padding: 8px 12px; border-radius: 11px; background: var(--seat-tint); font-size: 14px; font-weight: 500; }
+#room .row { align-items: center; justify-content: space-between; }
+#room-code { font: 700 25px/1 ui-monospace, Consolas, monospace; letter-spacing: .1em; }
+#people { list-style: none; margin: 10px 0 12px; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+#people li { display: flex; align-items: center; gap: 8px; min-width: 0; } #people b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #people small { color: var(--ink-soft); font-size: 13px; white-space: nowrap; }
+.options label:has(:disabled) { opacity: .45; cursor: not-allowed; } .options input:disabled { cursor: not-allowed; }
+button:disabled { background: #ddcfb8; border-color: var(--line); color: var(--ink); cursor: default; }
+#link { position: fixed; top: 16px; left: 50%; translate: -50% 0; margin: 0; padding: 14px 24px; z-index: 5; font-weight: 600; }
+#timer { margin: 8px 0 0; font-size: 14px; font-weight: 600; color: var(--ink-soft); }
 details { font-size: 14px; } summary { cursor: pointer; font-weight: 600; padding: 6px 0; } details ul { margin: 4px 0; padding-left: 18px; } details li { margin-bottom: 4px; }
 kbd { font: 600 12px/1 ui-monospace, Consolas, monospace; padding: 2px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper-hi); }
 #menu footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-top: 10px; font-size: 12px; color: var(--ink-soft); }
@@ -47,7 +63,7 @@ kbd { font: 600 12px/1 ui-monospace, Consolas, monospace; padding: 2px 6px; bord
 #players { list-style: none; margin: 0; padding: 0; pointer-events: none; }
 .chip { position: absolute; width: 172px; padding: 10px 14px; border-radius: 16px; background: var(--paper); border: 3px solid var(--seat); opacity: .86; transition: opacity .2s, box-shadow .2s; }
 .chip.active { opacity: 1; box-shadow: 0 0 0 4px var(--seat-deep), 0 8px 22px rgb(40 22 8 / .4); }
-.chip b { display: block; font-size: 16px; line-height: 1.2; } .chip small { color: var(--ink-soft); font-size: 13px; }
+.chip b { display: block; font-size: 16px; line-height: 1.2; } .chip small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); font-size: 13px; }
 .planes { display: flex; gap: 5px; margin-top: 6px; }
 .planes i { width: 24px; height: 9px; border-radius: 5px; background: #ddcfb8; overflow: hidden; } .planes i::after { content: ""; display: block; height: 100%; width: var(--done); background: var(--seat-deep); transition: width .3s; }
 .chip[data-seat="0"] { left: var(--edge); bottom: 16px; } .chip[data-seat="1"] { left: var(--edge); top: 16px; }
@@ -65,7 +81,7 @@ kbd { font: 600 12px/1 ui-monospace, Consolas, monospace; padding: 2px 6px; bord
 
 dialog { border: 0; margin: auto; padding: 30px 34px; width: min(400px, calc(100vw - 32px)); color: inherit; }
 dialog::backdrop { background: rgb(40 22 8 / .3); }
-#results h2 { margin: 0 0 12px; font-size: 26px; line-height: 1.15; }
+dialog h2 { margin: 0 0 12px; font-size: 26px; line-height: 1.15; }
 #results ol { margin: 0 0 18px; padding-left: 24px; font-size: 16px; } #results li { padding: 3px 0; } #results li small { color: var(--ink-soft); font-size: 14px; }
 .row { display: flex; gap: 10px; } .row .primary { flex: 1; }
 
@@ -73,7 +89,6 @@ dialog::backdrop { background: rgb(40 22 8 / .3); }
 @media (max-aspect-ratio: 1/1) {
   :root { --edge: max(10px, env(safe-area-inset-left)); }
   #menu { inset: auto 10px max(10px, env(safe-area-inset-bottom)); width: auto; max-width: 520px; margin: auto; translate: 0 0; max-height: 60dvh; padding: 24px 24px 18px; }
-  #start { position: sticky; bottom: 0; box-shadow: 0 0 0 6px var(--paper); z-index: 1; }
   #menu h1 svg { width: 72%; } .lede { margin: 4px 0 10px; }
   .chip { width: calc(50% - 16px); max-width: 220px; padding: 7px 11px; }
   .chip[data-seat="1"], .chip[data-seat="2"] { top: max(10px, env(safe-area-inset-top)); }
@@ -82,6 +97,7 @@ dialog::backdrop { background: rgb(40 22 8 / .3); }
   #controls { inset: auto 10px max(10px, env(safe-area-inset-bottom)); width: auto; translate: 0 0; padding: 16px 20px; height: 126px; }
   #status { margin-bottom: 8px; min-height: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 70px; }
   #actions { grid-auto-flow: column; grid-auto-columns: 1fr; } #actions button { padding: 6px 8px; justify-content: center; font-size: 14px; } #actions .primary { font-size: 17px; } #actions kbd { display: none; }
+  #timer { position: absolute; right: 24px; bottom: 100%; margin: 0 0 6px; padding: 4px 12px; border-radius: 10px; background: var(--paper); }
   #quit { left: auto; right: 24px; top: auto; bottom: calc(94px + env(safe-area-inset-bottom)); translate: 0 0; min-height: 34px; padding: 4px 12px; z-index: 1; font-size: 13px; }
 }
 @media (max-height: 760px) and (min-aspect-ratio: 1/1) { #menu { padding: 20px 26px 16px; } fieldset { margin-bottom: 8px; } .options label { min-height: 34px; } .lede { margin: 2px 0 8px; } }
