@@ -46,6 +46,7 @@ Needs Node 22+.
 | `npm run deploy` | build and deploy to Cloudflare Workers (needs Node 22.19 or newer) |
 | `node tools/online-test.mjs URL SPEED` | two headless browsers play a full online game, with a dropped connection and a refresh |
 | `node tools/online-attack.mjs URL` | tries to cheat, impersonate, flood and guess room codes |
+| `node tools/fit-test.mjs URL` | checks that every message, button and the board fit at six screen sizes |
 | `npm test` | all tests |
 | `npm run coverage` | tests plus coverage; fails under 95% branches |
 | `npm run sim -- 39` | one bot game, logged move by move |

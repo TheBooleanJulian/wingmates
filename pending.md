@@ -20,7 +20,9 @@
 - [ ] Right limits? 30 s per turn, 8 s before a bot covers for someone who dropped, places in a lobby kept 10 min (`shared/timing.ts`)
 - [ ] Leaving a running game gives the seat to a bot for good. Closing the page doesn't. Keep?
 
-## Before M4 (public queue, Buttons)
+## M4: public queue, Buttons and sound
+
+- [ ] Sound (moved up from stretch by Julian, 2026-12-22): dice, hops, propeller flights, bonks, landings home and the win, with a mute button that is remembered. The GDD wants it soft (dice, felt thuds, pops) and muted by default on the web
 
 - [ ] Names are free text. Fine between friends; strangers need a word filter or preset names
 - [ ] Choose where balances and cosmetics live (see Later)
@@ -33,4 +35,3 @@
 - [ ] Create `main` on GitHub: pushes to it are blocked by the workspace hook, so `dev` is the default branch for now
 - [ ] Connect Workers Builds once `main` exists; until then deploy with `npm run deploy`
 - [ ] Merge `feature/register-wingmates` in tbj-brand
-- [ ] Sound (GDD 4, stretch)

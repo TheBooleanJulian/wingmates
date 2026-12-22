@@ -233,6 +233,16 @@ export class Hud {
     this.actions();
   }
 
+  /** The strip between the upper and lower player cards. */
+  gap(): { top: number; bottom: number } {
+    const gap = { top: 0, bottom: innerHeight };
+    document.querySelectorAll('.chip').forEach((c) => {
+      const r = c.getBoundingClientRect();
+      if (r.top < innerHeight / 3) gap.top = Math.max(gap.top, r.bottom); else gap.bottom = Math.min(gap.bottom, r.top);
+    });
+    return gap;
+  }
+
   label(seat: Seat, text: string): void {
     this.labels[seat] = text;
     const small = document.querySelector(`.chip[data-seat="${seat}"] small`);

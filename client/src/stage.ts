@@ -28,6 +28,8 @@ export class Stage {
   closeUp = CAMERA.closeUp;
   /** World x of the character the menu camera favours. */
   menuX = 0;
+  /** Upright screens: the strip between the player cards, in pixels from the top. The board stays inside it. */
+  gap = { top: 0, bottom: innerHeight };
   private now = { elev: 14, zoom: 1, menu: 1, target: new THREE.Vector3() };
   private rings: THREE.Mesh[] = [];
   private confetti: Confetti;
@@ -151,7 +153,7 @@ export class Stage {
     };
 
     // Closest distance at which the whole board fits, leaving room for the player chips when upright.
-    const limitX = portrait ? 0.97 : 0.9, limitY = portrait ? 0.6 : 0.95;
+    const limitX = portrait ? 0.97 : 0.9, limitY = portrait ? Math.max(0.2, ((this.gap.bottom - this.gap.top) / innerHeight) * 0.97) : 0.95;
     let lo = 8, hi = 110, mid = 0;
     const span = () => {
       let x = 0, top = -9, bottom = 9;
@@ -170,7 +172,7 @@ export class Stage {
       const s = span();
       if (s.x > limitX || s.half > limitY) lo = mid; else hi = mid;
     }
-    const shift = span().centre - (portrait ? 0.17 : 0); // upright, the gap between the chips is above centre
+    const shift = span().centre - (portrait ? 1 - (this.gap.top + this.gap.bottom) / innerHeight : 0);
 
     // The menu looks at the line-up instead of the board.
     const m = n.menu;

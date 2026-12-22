@@ -179,6 +179,7 @@ async function boot(): Promise<void> {
     hud.closeDialogs();
     hud.begin(state.seats, me, labels);
     setScreen('game');
+    stage.gap = hud.gap();
     onHover = null;
     onTap = skip;
     const g: Director = new Director(stage, clock, box, {
@@ -305,6 +306,7 @@ async function boot(): Promise<void> {
   }
 
   // ---- input ----
+  addEventListener('resize', () => { if (game) stage.gap = hud.gap(); });
   canvas.addEventListener('pointerup', (e) => onTap?.(e.clientX, e.clientY));
   canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') onHover?.(e.clientX, e.clientY); });
   addEventListener('keydown', (e) => {
@@ -355,7 +357,7 @@ async function boot(): Promise<void> {
     b.onclick = () => { b.hidden = true; join(mine.code); };
   }
 
-  if (query.has('test')) Object.assign(window, { wingmates: { stage, clock, query, get game() { return game; }, get net() { return net; }, start: startLocal } });
+  if (query.has('test')) Object.assign(window, { wingmates: { stage, clock, query, hud, get game() { return game; }, get net() { return net; }, start: startLocal } });
   if (auto && query.has('go')) void startLocal();
 }
 
