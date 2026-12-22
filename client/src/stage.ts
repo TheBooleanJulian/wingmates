@@ -173,9 +173,12 @@ export class Stage {
 
     // The menu looks at the line-up instead of the board.
     const m = n.menu;
-    const menuTarget = new THREE.Vector3(portrait ? this.menuX * 0.85 : -1.7, portrait ? -1.75 : 0.75, 5.2);
+    // Beside the panel, all four toys must fit in what's left of the width; upright, follow the chosen one.
+    const free = Math.max(0.3, 1 - 424 / innerWidth), perUnit = 2 * Math.tan(rad(cam.fov / 2)) * cam.aspect;
+    const menuDist = portrait ? 15 : Math.max(13.5, 8.6 / (free * perUnit));
+    const menuTarget = new THREE.Vector3(portrait ? this.menuX * 0.85 : (-(1 - free) * menuDist * perUnit) / 2, portrait ? -1.75 : 0.75, 5.2);
     const target = n.target.clone().lerp(menuTarget, m);
-    aim(target, THREE.MathUtils.lerp(mid * n.zoom, portrait ? 15 : 13.5, m));
+    aim(target, THREE.MathUtils.lerp(mid * n.zoom, menuDist, m));
     // Haze starts well past the board however far back the camera sits (upright phones sit far back).
     const away = cam.position.distanceTo(target);
     this.haze.near = away + 13;

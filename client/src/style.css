@@ -16,7 +16,7 @@ body:not([data-screen="loading"]) #loading { display: none; }
 /* A felt patch: cream cloth with a running stitch just inside the edge. */
 .patch { background: var(--paper); border-radius: 22px; box-shadow: 0 2px 0 #d9c9ae, 0 14px 34px rgb(40 22 8 / .38); outline: 2px dashed var(--line); outline-offset: -9px; }
 
-button { font: 600 15px/1.2 inherit; font-family: inherit; color: var(--ink); background: var(--paper-hi); border: 1.5px solid var(--line); border-radius: 12px; min-height: 44px; padding: 8px 14px; cursor: pointer; }
+button { font: inherit; font-weight: 600; line-height: 1.2; color: var(--ink); background: var(--paper-hi); border: 1.5px solid var(--line); border-radius: 12px; min-height: 44px; padding: 8px 14px; cursor: pointer; }
 button:hover { background: #fff; }
 button:active { translate: 0 1px; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
