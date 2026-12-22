@@ -1,4 +1,4 @@
-# Release checks, v1.0.0
+# Release checks, v1.2.0
 
 Checked on 2026-12-23 on a local server and a local Postgres with the live role's permissions. Repeat the live ones after each deploy.
 
