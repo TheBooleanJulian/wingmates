@@ -5,7 +5,7 @@ Idea by M7Cat. Spec: [docs/GDD.md](docs/GDD.md). Rulings the spec left open: [do
 
 **Play:** https://wingmates.thebooleanjulian.dev
 
-**Status:** v1.1.0, on the web. In English, 简体中文 and 繁體中文. Release checks: [docs/release.md](docs/release.md). Open items: [pending.md](pending.md).
+**Status:** v1.2.0, on the web. In English, 简体中文 and 繁體中文. Release checks: [docs/release.md](docs/release.md). Open items: [pending.md](pending.md).
 
 ## Screenshots
 
@@ -24,9 +24,12 @@ Idea by M7Cat. Spec: [docs/GDD.md](docs/GDD.md). Rulings the spec left open: [do
 - Join a public game: it starts 20 seconds after the first player arrives, with bots in the empty seats, and everyone gets a made-up name
 - Finished games earn Buttons, spent on hats, scarves, wings, plane parts, dice and tables. Looks only, and other players see them. Private rooms are played on the host's table; in public games everyone sees their own
 - Play with friends: create a room, share the link or its 6-character code, and fill empty seats with bots
-- Drop out and come back: your seat is kept, and a bot covers for you after 8 seconds. Turns have a 30-second timer
+- Drop out and come back: your seat is kept, and a bot covers for you after 8 seconds. Turns have a 30-second timer, shown on the player's card; miss two in a row and a bot plays for you until you press "I'm back"
+- Six felt-face emotes in online games. No chat
+- Background music and sound effects, all made in code. Off until you turn them on
+- A save code brings your Buttons and items back, or to another device. The Santa hat is free every December (`GIFTS` in `shared/shop.ts`)
 - Pick a character (Butter, Kaya, Taro or Lychee), and dress each one differently; your choices are remembered in the browser
-- Full rules with animated moves, jumps, shortcuts and bonks. Click or tap the table to skip an animation
+- Full rules with animated moves, jumps, shortcuts and bonks. Click or tap the table to hurry a move along
 - The camera drops to 35 degrees while planes move and returns overhead when the table is still
 - Sound is off until you turn it on
 - Works with mouse, touch or keyboard (Space rolls, 1 to 4 pick a plane), and respects reduced motion

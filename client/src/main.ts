@@ -3,13 +3,13 @@ import {
   applyMove, chooseMove, createGame, legalMoves, nextDie, seedRng, stepPoint, type GameState, type Seat,
 } from '../../engine/index.ts';
 import { parseCode, type RoomView } from '../../shared/protocol.ts';
-import { T } from '../../shared/timing.ts';
+import { ONLINE, T } from '../../shared/timing.ts';
 import { Clock } from './clock.ts';
 import { Director, type Decision } from './director.ts';
 import { Net, savedRoom } from './net.ts';
 import { BARE_TABLE, CATALOGUE, dress, owns, type Outfit, type Paid, type Table } from '../../shared/shop.ts';
 import { Purse } from './purse.ts';
-import { Sounds } from './sound.ts';
+import { Sounds, VOLUMES } from './sound.ts';
 import { load, store } from './save.ts';
 import { Die, Stage, world } from './stage.ts';
 import { ToyBox, type Toy } from './toys.ts';
@@ -116,6 +116,13 @@ async function boot(): Promise<void> {
       menu.setWallet(purse.view);
       return r;
     },
+    code: () => purse.code,
+    worthKeeping: () => purse.worthKeeping,
+    restore: async (text) => {
+      const result = await purse.restore(text);
+      if (result === 'ok') settleIn();
+      return result;
+    },
     spoken: () => { store(save); drawRejoin(); hud.sound(save.sound, toggleSound); },
     startLocal: () => void startLocal(),
     queue: () => join({ queue: true }),
@@ -124,6 +131,15 @@ async function boot(): Promise<void> {
     leave: () => leaveRoom(),
     table: (bots, level) => net?.send({ t: 'table', bots, level }),
   });
+  /** Nobody can wear what this wallet doesn't own. */
+  const settleIn = () => {
+    const owned = purse.view!.owned;
+    save.outfits = save.outfits.map((o) => dress(o, owned));
+    if (!owns(owned, `table:${save.table}`)) save.table = BARE_TABLE;
+    store(save);
+    menu.setWallet(purse.view);
+    if (!game) showLineup();
+  };
   const toMenu = () => {
     game?.stop();
     game = null;
@@ -131,6 +147,8 @@ async function boot(): Promise<void> {
     clock.rush = false;
     clock.speed = speed;
     hud.timer('');
+    hud.idle(null);
+    hud.emotes(null);
     stage.view = 'menu';
     menu.setWallet(purse.view);
     showLineup();
@@ -143,7 +161,7 @@ async function boot(): Promise<void> {
     setScreen('menu');
   };
   const toggleSound = () => {
-    sounds.set(save.sound = !save.sound);
+    sounds.set(save.sound = VOLUMES[(VOLUMES.indexOf(save.sound) + 1) % VOLUMES.length]!);
     store(save);
     hud.sound(save.sound, toggleSound);
     setTimeout(() => sounds.play('home'), 60); // once the browser has let audio start
@@ -153,7 +171,14 @@ async function boot(): Promise<void> {
   hud.onQuit(() => (net ? hud.confirmLeave(leaveRoom) : toMenu()));
 
   // ---- asking the player ----
-  const skip = () => { clock.rush = true; };
+  /** Hurries the move on the table. Taps that are part of a flurry, or left over from pressing Roll, don't count. */
+  let tappedAt = -Infinity;
+  const skip = () => {
+    const now = performance.now(), calm = now - tappedAt > T.noHurry;
+    tappedAt = now;
+    const since = game?.movingSince ?? null;
+    if (since !== null && calm && now - since > T.noHurry) clock.rush = true;
+  };
 
   async function askRoll(g: Director): Promise<void> {
     clock.rush = false;
@@ -215,7 +240,7 @@ async function boot(): Promise<void> {
     onTap = skip;
     const g: Director = new Director(stage, clock, box, {
       turn: (seat) => { hud.turn(seat); if (seat === me) sounds.play('turn'); },
-      sound: (name, ms = 0) => sounds.play(name, clock.rush ? 0 : ms / clock.speed),
+      sound: (name, ms = 0) => sounds.play(name, ms / clock.pace),
       say: (e) => hud.say(e),
       progress: (s) => hud.progress(s),
       decide: () => decide(g),
@@ -280,7 +305,7 @@ async function boot(): Promise<void> {
     const p = personAt(seat);
     if (!p) return w().bot(w().levels[room?.view.level ?? 'normal']);
     const name = nameIn(room!.view, p.name);
-    return seat === room!.you ? w().you : p.here ? name : `${name} (${w().away})`;
+    return seat === room!.you ? w().you : p.here && !p.idle ? name : `${name} (${w().away})`;
   };
 
   function join(to: ConstructorParameters<typeof Net>[0]): void {
@@ -294,6 +319,7 @@ async function boot(): Promise<void> {
           return menu.note(w().finished);
         }
         room = { view, you };
+        hud.idle(game && personAt(you)?.idle ? () => n.send({ t: 'back' }) : null);
         setUrl(view.code);
         save.seat = you;
         if (game) {
@@ -308,6 +334,11 @@ async function boot(): Promise<void> {
       paid: (p) => {
         purse.paid(p);
         if (document.querySelector<HTMLDialogElement>('#results')!.open) showPay(p); else owedNews = p; // the table is still catching up
+      },
+      emote: (seat, emote) => {
+        if (!game) return;
+        hud.emote(seat, emote);
+        sounds.play('emote');
       },
       link: (up) => hud.link(up),
       lost: (why) => {
@@ -334,7 +365,7 @@ async function boot(): Promise<void> {
   }
 
   async function playOnline(n: Net, state: GameState, outfits: Outfit[], table: Table | null): Promise<void> {
-    const end = await play(state, outfits, table ?? save.table, n.you, [0, 1, 2, 3].map((s) => labelOf(s as Seat)), async (g) => {
+    const playing = play(state, outfits, table ?? save.table, n.you, [0, 1, 2, 3].map((s) => labelOf(s as Seat)), async (g) => {
       const d = await n.next(() => {
         clock.speed = speed;
         const { turn, phase, die } = g.state;
@@ -355,7 +386,10 @@ async function boot(): Promise<void> {
       clock.speed = speed * (n.waiting ? 2.2 : 1); // catch up when the table is behind
       return d;
     });
+    hud.emotes((emote) => n.send({ t: 'emote', emote }));
+    const end = await playing;
     if (!end || net !== n) return;
+    hud.idle(null);
     if (room?.view.open === 'public') hud.results(end, { label: w().another, go: () => { leaveRoom(); join({ queue: true }); } }, { label: w().menu, go: leaveRoom }, leaveRoom);
     else hud.results(end, { label: w().backToRoom, go: toMenu }, { label: w().leave, go: leaveRoom }, toMenu);
     if (owedNews) showPay(owedNews);
@@ -383,6 +417,8 @@ async function boot(): Promise<void> {
     menu.tick(now);
     game?.tick(now);
     game?.toys.flat().forEach((t) => t.update(dt));
+    const waitedFor = net?.deadline && net.state && game && !net.waiting && game.movingSince === null && game.state.turn === net.state.turn ? game.state.turn : null;
+    hud.clock(waitedFor, waitedFor === null ? 0 : (net!.deadline! - now) / ONLINE.turn);
     const secs = net?.deadline && game && game.state.turn === net.you && !net.waiting ? Math.ceil((net.deadline - now) / 1000) : null;
     hud.timer(secs !== null && secs <= 10 ? w().playsForYou(Math.max(0, secs)) : '');
     const tab = game ? null : menu.look().tab, turning = tab === 'plane' || tab === 'wings'; // so you can see it from behind too
@@ -406,13 +442,7 @@ async function boot(): Promise<void> {
   stage.snap();
   stage.renderer.setAnimationLoop(frame);
   void purse.refresh().then((ok) => {
-    if (!ok) return;
-    const owned = purse.view!.owned;
-    save.outfits = save.outfits.map((o) => dress(o, owned));
-    if (!owns(owned, `table:${save.table}`)) save.table = BARE_TABLE;
-    store(save);
-    menu.setWallet(purse.view);
-    if (!game) showLineup();
+    if (ok) settleIn();
   });
 
   // A link with a room code: straight back in if this browser has a seat there, otherwise ready to join.

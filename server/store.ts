@@ -54,7 +54,7 @@ export class Store {
 
   buy(id: string, item: string): Promise<{ result: ReturnType<typeof buy>; wallet: WalletView }> {
     if (priceOf(item) === null) return this.view(id).then((wallet) => ({ result: 'unknown', wallet }));
-    return this.change(id, async (w) => ({ result: buy(w, item), wallet: viewOf(w, this.now()) }), () => ['buy', item]);
+    return this.change(id, async (w) => ({ result: buy(w, item, this.now()), wallet: viewOf(w, this.now()) }), () => ['buy', item]);
   }
 
   soloStart(id: string): Promise<void> {

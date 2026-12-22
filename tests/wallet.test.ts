@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CATALOGUE, KINDS, PLAIN, dress, featured, priceOf } from '../shared/shop.ts';
+import { CATALOGUE, GIFTS, KINDS, PLAIN, costOf, dress, featured, priceOf } from '../shared/shop.ts';
 import { SOLO, buy, newWallet, pay, soloFinish, soloStart, viewOf } from '../server/wallet.ts';
 
 const DAY = 86_400_000;
@@ -22,12 +22,13 @@ test('places pay 100, 60, 40, 25 against people and half against bots, plus 100 
 
 test('buying: exact price, never into debt, never twice, never something that does not exist', () => {
   const w = { ...newWallet(), buttons: 300 };
-  assert.equal(buy(w, 'hat:crown'), 'poor');
-  assert.equal(buy(w, 'hat:santa'), 'ok');
+  const T0 = Date.UTC(2026, 5, 1); // no gifts in June
+  assert.equal(buy(w, 'hat:crown', T0), 'poor');
+  assert.equal(buy(w, 'hat:santa', T0), 'ok');
   assert.deepEqual([w.buttons, w.owned], [0, ['hat:santa']]);
   w.buttons = 1000;
-  for (const id of ['hat:santa', 'hat:none', 'wings:cream']) assert.equal(buy(w, id), 'owned');
-  for (const id of ['hat:toString', 'hat', '', 'hat:', 'constructor:name', 'hat:santa:x', '__proto__:x']) assert.equal(buy(w, id), 'unknown', id);
+  for (const id of ['hat:santa', 'hat:none', 'wings:cream']) assert.equal(buy(w, id, T0), 'owned');
+  for (const id of ['hat:toString', 'hat', '', 'hat:', 'constructor:name', 'hat:santa:x', '__proto__:x']) assert.equal(buy(w, id, T0), 'unknown', id);
   assert.deepEqual([w.buttons, w.owned], [1000, ['hat:santa']]);
 });
 
@@ -71,4 +72,21 @@ test('three different featured items, changing weekly, and every paid item gets 
     for (const id of three) { assert.ok(priceOf(id)! > 0); seen.add(id); }
   }
   assert.equal(seen.size, KINDS.flatMap((k) => Object.values(CATALOGUE[k])).filter((p) => p > 0).length);
+});
+
+test('the Santa hat is free in December, Singapore time, and stays yours', () => {
+  const nov = Date.UTC(2026, 10, 30, 15, 59), dec = Date.UTC(2026, 10, 30, 16), last = Date.UTC(2026, 11, 31, 15, 59), jan = Date.UTC(2026, 11, 31, 16);
+  assert.deepEqual([nov, dec, last, jan].map((t) => costOf('hat:santa', t)), [300, 0, 0, 300]);
+  assert.equal(costOf('hat:crown', dec), 900);
+  assert.equal(costOf('hat:nope', dec), null);
+  const w = newWallet();
+  assert.equal(buy(w, 'hat:santa', nov), 'poor');
+  assert.equal(buy(w, 'hat:santa', dec), 'ok');
+  assert.deepEqual([w.buttons, w.owned], [0, ['hat:santa']]);
+  assert.equal(buy(w, 'hat:santa', jan), 'owned');
+  assert.equal(dress({ ...PLAIN, hat: 'santa' }, w.owned).hat, 'santa');
+  assert.equal(dress({ ...PLAIN, hat: 'santa' }, []).hat, 'none', 'it has to be taken first');
+  assert.equal(featured(dec)[0], 'hat:santa');
+  assert.equal(new Set(featured(dec)).size, 3);
+  for (const id of Object.keys(GIFTS)) assert.ok(priceOf(id));
 });

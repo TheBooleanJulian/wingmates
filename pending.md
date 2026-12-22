@@ -26,7 +26,7 @@
 
 - [x] Strangers get made-up names in public games; free text stays for private rooms
 - [x] Balances move to Supabase (decided 2026-12-23)
-- [ ] A wallet belongs to one browser: clearing its data loses the Buttons, and Safari may do that after 7 days without a visit. Add a recovery code?
+- [x] A wallet belongs to one browser: clearing its data loses the Buttons, and Safari may do that after 7 days without a visit. Add a recovery code? Yes: the save code, v1.2.0
 - [ ] Listen to the sounds on real speakers and a phone (`client/src/sound.ts`); they were only checked by machine
 - [ ] Prices and pay right? The cheapest item is 150; a public win pays 100, plus 100 once a day (`shared/shop.ts`)
 - [ ] Is 20 seconds the right wait for a public game? (`shared/timing.ts`)
@@ -45,14 +45,22 @@
 - [x] Private rooms use the host's table; everyone rolls their own die
 - [x] English, Simplified and Traditional Chinese
 - [x] Bonus codes work for any player
-- [ ] Apply `db/20261223150000_wingmates_shared_codes.sql` before deploying v1.1.0
+- [x] Apply `db/20261223150000_wingmates_shared_codes.sql` (confirmed on the live site: a repeatable code pays twice, others once)
 - [ ] Have someone who reads Chinese well check the translations (`client/src/lang/zh-*.ts`): they were made with AI
 - [ ] Malay and Tamil
+
+## v1.2.0: second playtest (2026-12-23)
+
+- [x] Turn clock on the player's card; a bot takes over after two missed turns, until "I'm back"
+- [x] Emotes, background music, save code, free Santa hat in December
+- [x] Eager taps no longer skip animations: a tap plays the rest of a move 5 times faster, and flurries of taps don't count
+- [ ] Listen to the music on real speakers and a phone (`client/src/music.ts`); it was only checked by machine
+- [ ] Real accounts (Google or email sign-in)? The save code covers getting progress back; sign-in needs an outside service and stores personal data
+- [ ] Have the new Chinese texts checked too
 
 ## Later
 
 - [x] First release target: web (GDD 8.4)
 - [ ] Check that "Wingmates" is free to use as a game title before a public release
-- [ ] Create `main` on GitHub: pushes to it are blocked by the workspace hook, so `dev` is the default branch for now
 - [ ] Connect Workers Builds once `main` exists; until then deploy with `npm run deploy`
 - [ ] Merge `feature/register-wingmates` in tbj-brand
