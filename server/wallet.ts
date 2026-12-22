@@ -1,5 +1,5 @@
 // A player's Buttons and what they've bought. Plain functions on plain data, so it can be tested without a database. store.ts keeps it.
-import { FIRST_WIN, owns, payFor, priceOf, type Paid, type WalletView } from '../shared/shop.ts';
+import { FIRST_WIN, costOf, owns, payFor, type Paid, type WalletView } from '../shared/shop.ts';
 
 export interface Wallet {
   buttons: number;
@@ -24,8 +24,8 @@ export function pay(w: Wallet, place: number, againstPeople: boolean, now: numbe
   return { place, pay: amount, firstWin, buttons: w.buttons };
 }
 
-export function buy(w: Wallet, id: string): 'ok' | 'unknown' | 'owned' | 'poor' {
-  const price = priceOf(id);
+export function buy(w: Wallet, id: string, now: number): 'ok' | 'unknown' | 'owned' | 'poor' {
+  const price = costOf(id, now);
   if (price === null) return 'unknown';
   if (owns(w.owned, id)) return 'owned';
   if (w.buttons < price) return 'poor';

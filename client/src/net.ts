@@ -1,7 +1,7 @@
 // The connection to an online room: joins, keeps the seat across drops, and mirrors the game with the
 // same engine the server runs, so any disagreement is noticed at once and repaired.
 import { applyMove, applyRoll, type GameState } from '../../engine/index.ts';
-import { checksum, type ClientMsg, type ErrorCode, type RoomView, type ServerMsg } from '../../shared/protocol.ts';
+import { checksum, type ClientMsg, type Emote, type ErrorCode, type RoomView, type ServerMsg } from '../../shared/protocol.ts';
 import type { Seat } from '../../engine/index.ts';
 import { ONLINE } from '../../shared/timing.ts';
 import type { Paid, Table } from '../../shared/shop.ts';
@@ -22,6 +22,7 @@ export interface NetEvents {
   game(state: GameState, outfits: Extract<ServerMsg, { t: 'game' }>['outfits'], table: Table | null): void;
   link(up: boolean): void;
   paid(paid: Paid): void;
+  emote(seat: Seat, emote: Emote): void;
   lost(why: Lost): void;
 }
 
@@ -34,6 +35,8 @@ export function savedRoom(): { code: string; token: string } | null {
 function saveRoom(v: { code: string; token: string } | null): void {
   try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch { /* blocked storage: no rejoining after a refresh */ }
 }
+
+const deadlineIn = (left: number | null) => (left === null ? null : performance.now() + left);
 
 export class Net {
   you: Seat = 0;
@@ -185,6 +188,7 @@ export class Net {
         return this.on.link(true);
       case 'room':
         this.you = m.you;
+        if (m.room.phase === 'playing') this.deadline = deadlineIn(m.room.left);
         return this.on.room(m.room, m.you);
       case 'game': {
         [this.state, this.seq] = [m.state, m.seq];
@@ -218,6 +222,7 @@ export class Net {
         return this.push(m.act);
       }
       case 'paid': return this.on.paid(m.paid);
+      case 'emote': return this.on.emote(m.seat, m.emote);
       case 'error':
         saveRoom(null);
         return this.end(m.code);
@@ -227,7 +232,7 @@ export class Net {
 
   private setLeft(left: number | null): void {
     this.movedAt = performance.now();
-    this.deadline = left === null ? null : performance.now() + left;
+    this.deadline = deadlineIn(left);
   }
 
   private shut(): void {

@@ -3,12 +3,15 @@ import {
   HOME, applyMove, type Difficulty, type GameEvent, type GameState, type Seat,
 } from '../../engine/index.ts';
 import {
-  CATALOGUE, featured, owns, priceOf, type ItemId, type Kind, type Outfit, type Paid, type Table, type WalletView,
+  CATALOGUE, costOf, featured, isGift, owns, priceOf, type ItemId, type Kind, type Outfit, type Paid, type Table, type WalletView,
 } from '../../shared/shop.ts';
 import { COLOURS, SLOTS, nameOf, swatchOf } from './roster.ts';
 import { LANGS, givenName, nameOfItem, speak, w, type Lang, type Who } from './lang/index.ts';
 import type { Save } from './save.ts';
-import { parseCode, type RoomView } from '../../shared/protocol.ts';
+import { EMOTES, parseCode, type Emote, type RoomView } from '../../shared/protocol.ts';
+import { face } from './emotes.ts';
+import type { Volume } from './sound.ts';
+import { fromSaveCode } from '../../shared/savecode.ts';
 import { wordmark } from './wordmark.ts';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
@@ -42,6 +45,11 @@ export interface MenuEvents {
   trying(): void;
   buy(item: ItemId): Promise<'ok' | 'owned' | 'poor' | 'unknown' | 'unreachable'>;
   redeem(code: string): Promise<{ result: 'ok' | 'used' | 'unknown' | 'unreachable'; added: number }>;
+  /** The save code of this browser's Buttons. */
+  code(): string;
+  /** Would switching to another save lose something? */
+  worthKeeping(): boolean;
+  restore(code: string): Promise<'ok' | 'same' | 'bad' | 'unreachable'>;
   /** The language changed. */
   spoken(): void;
   startLocal(): void;
@@ -53,6 +61,16 @@ export interface MenuEvents {
   leave(): void;
   /** The host changed the bots. */
   table(bots: number, level: Difficulty): void;
+}
+
+/** Opens a yes-or-no dialog; Escape is no. */
+function ask(sel: string): Promise<boolean> {
+  const d = $<HTMLDialogElement>(sel);
+  return new Promise((done) => {
+    d.returnValue = '';
+    d.onclose = () => done(d.returnValue === 'yes');
+    d.showModal();
+  });
 }
 
 const show = (sel: string, on: boolean) => { $(sel).hidden = !on; };
@@ -116,6 +134,8 @@ export class Menu {
     $('#dress').onclick = () => this.wardrobe(!this.dressing);
     $('#buy').onclick = () => void this.buy();
     $<HTMLFormElement>('#redeem').onsubmit = (e) => { e.preventDefault(); void this.redeem(); };
+    $('#show-code').onclick = () => void this.showCode();
+    $<HTMLFormElement>('#restore').onsubmit = (e) => { e.preventDefault(); void this.restore(); };
     $('#new-room').onclick = () => { this.invited = null; this.note(); this.draw(); };
     $('#leave').onclick = () => on.leave();
     $('#invite').onclick = () => void this.invite();
@@ -183,6 +203,35 @@ export class Menu {
     if (result === 'ok') box.value = '';
     this.shopNote({ ok: w().codeOk(amount(added)), used: w().codeUsed, unknown: w().codeUnknown, unreachable: w().codeUnreachable }[result]);
     this.draw();
+  }
+
+  private saveNote(text: string): void {
+    $('#save-note').textContent = text;
+    show('#save-note', text !== '');
+  }
+
+  private async showCode(): Promise<void> {
+    $('#save-code').textContent = this.on.code();
+    show('#save-code', true);
+    try {
+      await navigator.clipboard.writeText(this.on.code());
+      this.saveNote(w().codeCopied);
+    } catch { this.saveNote(w().codeShown); }
+  }
+
+  private async restore(): Promise<void> {
+    const box = $<HTMLInputElement>('#old-code'), b = $<HTMLButtonElement>('#restore button');
+    if (!box.value.trim() || b.disabled) return;
+    const key = fromSaveCode(box.value);
+    if (key && key !== fromSaveCode(this.on.code()) && this.on.worthKeeping() && !await ask('#swap')) return;
+    b.disabled = true;
+    const result = await this.on.restore(box.value);
+    b.disabled = false;
+    if (result === 'ok') {
+      box.value = '';
+      show('#save-code', false);
+    }
+    this.saveNote({ ok: w().restored(amount(this.wallet?.buttons ?? 0)), same: w().sameSave, bad: w().badSave, unreachable: w().saveUnreachable }[result]);
   }
 
   private wear(item: ItemId): void {
@@ -332,17 +381,17 @@ export class Menu {
     $('#pick-item legend').textContent = tab === 'week' ? w().thisWeek : tab === 'table' ? w().tableNote : w().forToy(nameOf(save.seat));
     this.group('#pick-item', items.map((id) => {
       const mine = owns(wallet?.owned ?? [], id) || wearing(id);
-      return { value: id, label: tab === 'week' ? fullName(id) : nameOfItem(w(), id), colour: swatchOf(id), price: priceOf(id) ? (mine ? w().yours : num(priceOf(id)!)) : w().free };
+      return { value: id, label: tab === 'week' ? fullName(id) : nameOfItem(w(), id), colour: swatchOf(id), price: !priceOf(id) ? w().free : mine ? w().yours : isGift(id, Date.now()) ? w().gift : num(priceOf(id)!) };
     }), trial ?? items.find(wearing) ?? null, (id) => {
       this.shopNote();
       if (owns(wallet?.owned ?? [], id)) this.wear(id); else this.trial = id;
       this.draw();
       this.on.trying();
     });
-    const price = trial ? priceOf(trial)! : 0, short = price - (wallet?.buttons ?? 0), buy = $<HTMLButtonElement>('#buy');
+    const price = trial ? costOf(trial, Date.now())! : 0, short = price - (wallet?.buttons ?? 0), buy = $<HTMLButtonElement>('#buy');
     show('#buy', !!trial);
     buy.disabled = !wallet || short > 0;
-    buy.textContent = !trial ? '' : !wallet ? w().noShop : short > 0 ? w().toGo(amount(short)) : w().buyFor(num(price));
+    buy.textContent = !trial ? '' : !wallet ? w().noShop : short > 0 ? w().toGo(amount(short)) : price ? w().buyFor(num(price)) : w().takeGift;
   }
 
   private drawPeople(view: RoomView, you: Seat): void {
@@ -416,6 +465,61 @@ export class Hud {
     if (t.textContent === text) return;
     t.textContent = text;
     t.hidden = !text;
+  }
+
+  /** How much of their time the player being waited for has left, from 1 to 0. Called every frame. */
+  clock(seat: Seat | null, left: number): void {
+    const share = seat === null ? '' : String(Math.round(Math.min(1, Math.max(0, left)) * 200) / 200);
+    document.querySelectorAll<HTMLElement>('.chip').forEach((c) => {
+      const mine = c.dataset.seat === String(seat) ? share : '';
+      if ((c.dataset.left ?? '') === mine) return;
+      c.dataset.left = mine;
+      c.style.setProperty('--left', mine || '0');
+      c.classList.toggle('late', mine !== '' && left < 1 / 3);
+    });
+  }
+
+  /** A bot plays for you until you press the button. */
+  idle(back: (() => void) | null): void {
+    show('#idle', back !== null);
+    $('#back-in').onclick = back;
+  }
+
+  /** The button on your own card and the faces it offers; null takes them away. */
+  emotes(send: ((e: Emote) => void) | null): void {
+    document.querySelector('#say')?.remove();
+    show('#emotes', false);
+    const card = document.querySelector<HTMLElement>(`.chip[data-seat="${this.me}"]`);
+    if (!send || !card) return;
+    const panel = $('#emotes'), b = el('button', { id: 'say', className: 'icon', innerHTML: face('happy') });
+    b.setAttribute('aria-label', w().emotes);
+    b.setAttribute('aria-expanded', 'false');
+    const open = (on: boolean) => { panel.hidden = !on; b.setAttribute('aria-expanded', String(on)); };
+    b.onclick = () => {
+      open(panel.hidden);
+      if (panel.hidden) return;
+      const c = card.getBoundingClientRect(), p = panel.getBoundingClientRect();
+      panel.style.left = `${Math.max(8, Math.min(innerWidth - p.width - 8, c.left))}px`;
+      panel.style.top = `${c.top < innerHeight / 2 ? c.bottom + 8 : c.top - p.height - 8}px`;
+    };
+    panel.replaceChildren(...EMOTES.map((e) => {
+      const f = el('button', { className: 'icon', innerHTML: face(e), title: w().faces[e] });
+      f.setAttribute('aria-label', w().faces[e]);
+      f.onclick = () => { open(false); send(e); };
+      return f;
+    }));
+    card.append(b);
+  }
+
+  emote(seat: Seat, e: Emote): void {
+    const card = document.querySelector<HTMLElement>(`.chip[data-seat="${seat}"]`);
+    if (!card) return;
+    card.querySelector('.bubble')?.remove();
+    const bubble = el('div', { className: 'bubble', innerHTML: face(e) });
+    bubble.setAttribute('role', 'img');
+    bubble.setAttribute('aria-label', w().faces[e]);
+    card.append(bubble);
+    setTimeout(() => bubble.remove(), 2600);
   }
 
   link(up: boolean): void {
@@ -539,11 +643,11 @@ export class Hud {
   }
 
   /** The speaker buttons, one in the menu and one at the table. */
-  sound(on: boolean, toggle: () => void): void {
+  sound(volume: Volume, toggle: () => void): void {
     document.querySelectorAll<HTMLButtonElement>('button.sound').forEach((b) => {
-      b.setAttribute('aria-pressed', String(on));
-      b.setAttribute('aria-label', w().sound);
-      b.title = on ? w().soundOn : w().soundOff;
+      b.dataset.volume = volume;
+      b.setAttribute('aria-label', w().volume[volume]);
+      b.title = w().volume[volume];
       b.onclick = toggle;
     });
   }

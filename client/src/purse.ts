@@ -1,6 +1,7 @@
 // Your Buttons and items. They live on the server; this browser only holds the key to them.
 import type { ItemId, Paid, WalletView } from '../../shared/shop.ts';
 import { isWalletKey } from '../../shared/protocol.ts';
+import { fromSaveCode, toSaveCode } from '../../shared/savecode.ts';
 
 /** Empty means "the site this page came from". An embed elsewhere (itch.io) sets VITE_SERVER at build time. */
 export const SERVER = (import.meta.env.VITE_SERVER as string | undefined) ?? location.origin;
@@ -17,7 +18,7 @@ function readKey(): string {
 }
 
 export class Purse {
-  readonly key = readKey();
+  key = readKey();
   /** Null until the server has answered. */
   view: WalletView | null = null;
 
@@ -29,6 +30,26 @@ export class Purse {
       });
       return r.ok && r.status !== 204 ? await r.json() as V : null;
     } catch { return null; } // offline: bot games still work, they just don't pay
+  }
+
+  /** The key to these Buttons, for writing down. */
+  get code(): string { return toSaveCode(this.key); }
+
+  /** Is there anything here to lose? */
+  get worthKeeping(): boolean { return !!this.view && (this.view.buttons > 0 || this.view.owned.length > 0); }
+
+  /** Opens the wallet of a save code here instead of the current one. Nothing changes unless the server answers. */
+  async restore(text: string): Promise<'ok' | 'same' | 'bad' | 'unreachable'> {
+    const key = fromSaveCode(text), before = this.key;
+    if (!key) return 'bad';
+    if (key === before) return 'same';
+    this.key = key;
+    if (!await this.refresh()) {
+      this.key = before;
+      return 'unreachable';
+    }
+    try { localStorage.setItem(KEY, key); } catch { /* blocked storage: it lasts as long as the page */ }
+    return 'ok';
   }
 
   async refresh(): Promise<boolean> {

@@ -39,6 +39,7 @@ for (const [w, h] of [[320, 568], [360, 640], [390, 698], [412, 915], [844, 390]
     $('#shop-note').hidden = false; $('#shop-note').textContent = w.codeUnknown; menuFits('code note');
     $('#dress').click();
     document.querySelectorAll('details').forEach((d) => { d.open = true; }); menuFits('credits'); document.querySelectorAll('details').forEach((d) => { d.open = false; });
+    $('#save').open = true; $('#save-code').hidden = false; $('#save-code').textContent = wingmates.purse.code; for (const t of [w.badSave, w.saveUnreachable, w.restored('99,999')]) { $('#save-note').hidden = false; $('#save-note').textContent = t; menuFits('save'); } $('#save').open = false;
     void wingmates.start();
     await new Promise((r) => setTimeout(r, 2500));
     const W = 'WWWWWWWWWWWWWWWW', status = $('#status'), panel = $('#controls'), actions = $('#actions'), quit = $('#tools');
@@ -54,6 +55,10 @@ for (const [w, h] of [[320, 568], [360, 640], [390, 698], [412, 915], [844, 390]
       for (const c of document.querySelectorAll('.chip')) if (hit(box(c), p)) out.push('panel over a player card: ' + what);
       if (p.top < 0 || p.bottom > innerHeight) out.push('panel off screen: ' + what);
     };
+    wingmates.hud.emotes(() => {}); $('#say').click();
+    const eb = box($('#emotes')); if (eb.left < 0 || eb.right > innerWidth || eb.top < 0 || eb.bottom > innerHeight) out.push('emotes off screen');
+    const say = box($('#say')); for (const e of $('#say').parentElement.querySelectorAll('b, .planes')) { const r = document.createRange(); r.selectNodeContents(e); if (hit(r.getBoundingClientRect(), say)) out.push('emote button over the card: ' + e.className + e.textContent); }
+    $('#say').click(); wingmates.hud.idle(() => {}); const ib = box($('#idle')); if (ib.left < 0 || ib.right > innerWidth) out.push('idle notice off screen'); wingmates.hud.idle(null);
     const keep = [status.textContent, [...actions.childNodes]];
     const fill = (text, labels) => { status.textContent = text; actions.replaceChildren(...labels.map((l, i) => Object.assign(document.createElement('button'), { className: l === w.roll ? 'primary' : '', innerHTML: l + (l === w.roll ? '' : '<kbd>' + (i + 1) + '</kbd>') }))); check(text); };
     for (const t of texts) fill(t, []);

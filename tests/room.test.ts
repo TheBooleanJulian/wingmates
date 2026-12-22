@@ -391,3 +391,57 @@ test("a private game is played on the host's table, if they own it; public games
   t.say(ana, { t: 'leave' });
   assert.equal(seen(), 'stars', 'the game keeps its table when the host goes');
 });
+
+test('someone who keeps letting the timer run out is played by a bot at once, until they are back', () => {
+  const { t, ana, ben, mover } = duel();
+  const idleId = mover(), seat = t.d.game!.turn, viewer = idleId === ana ? ben : ana;
+  const seen = () => t.last(viewer, 'room')!.room.players.find((p) => p.seat === seat)!.idle;
+  /** Their own turns pass by; the other one plays. */
+  const until = (done: () => boolean) => {
+    for (let i = 0; i < 400 && !done() && t.d.phase === 'playing'; i++) {
+      const g = t.d.game!;
+      if (g.turn !== seat && g.phase === 'roll') t.say(viewer, { t: 'roll', seq: t.d.seq });
+      else if (g.turn !== seat && legalMoves(g, g.die!).length > 1) t.say(viewer, { t: 'move', seq: t.d.seq, plane: legalMoves(g, g.die!)[0]! });
+      else t.alarm();
+    }
+    assert.ok(done());
+  };
+  assert.ok(!seen());
+  until(seen);
+  assert.equal(t.d.players.find((p) => p.seat === seat)!.idle, ONLINE.idleAfter);
+  until(() => t.d.game!.turn === seat && t.d.game!.phase === 'roll');
+  assert.ok(t.wake()! - Math.max(t.now, t.d.readyAt) < 1000, 'no more waiting for them');
+  assert.equal(t.last(viewer, 'step')!.left, null);
+  t.say(idleId, { t: 'back' });
+  assert.ok(!seen());
+  assert.ok(t.last(viewer, 'room')!.room.left! >= ONLINE.turn, 'a full turn again');
+  t.restart();
+  assert.ok(t.wake()! - t.now >= ONLINE.turn - 1);
+});
+
+test('playing in time keeps the count at zero', () => {
+  const { t, mover } = duel();
+  const id = mover(), p = t.d.players.find((q) => q.id === id)!;
+  t.pass(ONLINE.turn + 1);
+  assert.equal(p.idle, 1);
+  p.idle = 1;
+  while (t.d.phase === 'playing' && !(mover() === id && t.d.game!.phase === 'roll')) t.alarm();
+  t.say(id, { t: 'roll', seq: t.d.seq });
+  assert.equal(p.idle, 0);
+});
+
+test('emotes reach everyone, one at a time, and only known ones', () => {
+  const { t, ana, ben } = duel();
+  const got = (id: number) => t.sent.filter((s) => s.to === id && s.msg.t === 'emote').length;
+  for (let i = 0; i < 5; i++) t.say(ana, { t: 'emote', emote: 'laugh' });
+  assert.deepEqual([got(ana), got(ben)], [1, 1]);
+  assert.deepEqual(t.last(ben, 'emote'), { t: 'emote', seat: 0, emote: 'laugh' });
+  t.say(ben, { t: 'emote', emote: 'cry' });
+  assert.equal(got(ana), 2, "one player's pause is not another's");
+  t.pass(ONLINE.emoteGap);
+  t.say(ana, { t: 'emote', emote: 'love' });
+  assert.equal(got(ben), 3);
+  assert.deepEqual(parseClient('{"t":"emote","emote":"wow","text":"hi"}'), { t: 'emote', emote: 'wow' });
+  for (const bad of ['"hello"', '7', 'null', '["wow"]', '"toString"']) assert.equal(parseClient(`{"t":"emote","emote":${bad}}`), null, bad);
+  assert.deepEqual(parseClient('{"t":"back"}'), { t: 'back' });
+});

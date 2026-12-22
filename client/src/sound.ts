@@ -1,9 +1,15 @@
 // Every sound is made here from tones and noise: no files to load or license. Soft and short, like felt on wood.
-export type Sound = 'roll' | 'hop' | 'fly' | 'land' | 'bonk' | 'home' | 'win' | 'turn' | 'tap' | 'buttons';
+import { Music } from './music.ts';
+
+/** Everything, only the game's own sounds, or nothing. */
+export type Volume = 'all' | 'effects' | 'off';
+export const VOLUMES: readonly Volume[] = ['off', 'all', 'effects'];
+export type Sound = 'emote' | 'roll' | 'hop' | 'fly' | 'land' | 'bonk' | 'home' | 'win' | 'turn' | 'tap' | 'buttons';
 
 export class Sounds {
-  /** Turned on by the player. */
-  on: boolean;
+  /** Chosen by the player. */
+  volume: Volume;
+  music: Music | null = null;
   /** How often each sound was asked for while on. For tests. */
   readonly played: Partial<Record<Sound, number>> = {};
   private ctx: AudioContext | null = null;
@@ -11,16 +17,18 @@ export class Sounds {
   private noise!: AudioBuffer;
   private last = new Map<Sound, number>();
 
-  constructor(on: boolean) {
-    this.on = on;
+  constructor(volume: Volume) {
+    this.volume = volume;
     // Browsers only allow sound after a tap or a key.
     for (const e of ['pointerup', 'keydown'] as const) addEventListener(e, () => this.wake());
     document.addEventListener('visibilitychange', () => { if (document.hidden) void this.ctx?.suspend(); else this.wake(); });
   }
 
-  set(on: boolean): void {
-    this.on = on;
-    if (on) this.wake(); else void this.ctx?.suspend();
+  get on(): boolean { return this.volume !== 'off'; }
+
+  set(volume: Volume): void {
+    this.volume = volume;
+    if (this.on) this.wake(); else { this.music?.stop(); void this.ctx?.suspend(); }
   }
 
   private wake(): void {
@@ -31,10 +39,12 @@ export class Sounds {
       volume.connect(limit).connect(c.destination);
       this.outlet = volume;
       this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
+      this.music = new Music(c, volume);
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
     if (this.ctx.state !== 'running') void this.ctx.resume();
+    if (this.volume === 'all') this.music!.start(); else this.music!.stop();
   }
 
   /** `ms` is how long the animation takes, for sounds that follow one. */
@@ -62,6 +72,7 @@ export class Sounds {
       case 'home': return [659, 880].forEach((f, i) => this.chime(i * 0.11, f, 0.3));
       case 'win': return [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.chime(i * 0.13, f, 0.32));
       case 'turn': return this.chime(0, 587, 0.2);
+      case 'emote': this.tone(0, 0.08, 420, 720, 0.22); return this.tone(0.07, 0.1, 640, 980, 0.14);
       case 'tap': return this.tone(0, 0.045, 620 * r, 380, 0.14);
       case 'buttons': return [0, 0.07, 0.15].forEach((t, i) => { this.chime(t, 1319 + i * 180, 0.1); this.hiss(t, 0.02, 3000, 0.1, 'bandpass'); });
     }

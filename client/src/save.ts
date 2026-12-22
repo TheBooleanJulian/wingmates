@@ -1,10 +1,11 @@
 import type { Difficulty, Seat } from '../../engine/index.ts';
+import { VOLUMES, type Volume } from './sound.ts';
 import { NAME_LENGTH } from '../../shared/protocol.ts';
 import { BARE_TABLE, PLAIN, dress, tableFor, type Outfit, type Table } from '../../shared/shop.ts';
 import { isLang, preferred, type Lang } from './lang/index.ts';
 
 export interface Save {
-  seat: Seat; opponents: 1 | 2 | 3; level: Difficulty; outfits: Outfit[]; table: Table; name: string; mode: 'solo' | 'online'; sound: boolean; lang: Lang;
+  seat: Seat; opponents: 1 | 2 | 3; level: Difficulty; outfits: Outfit[]; table: Table; name: string; mode: 'solo' | 'online'; sound: Volume; lang: Lang;
   /** 2 since the light table became the default; nobody chose the dark one before that. */
   v: 2;
 }
@@ -12,7 +13,7 @@ export interface Save {
 const KEY = 'wingmates.v1';
 const fresh = (): Save => ({
   seat: 0, opponents: 3, level: 'normal', outfits: [0, 1, 2, 3].map(() => ({ ...PLAIN })), table: BARE_TABLE, name: '', mode: 'solo',
-  sound: false, // the GDD wants the web version silent until asked
+  sound: 'off', // the GDD wants the web version silent until asked
   lang: preferred(navigator.languages), v: 2,
 });
 
@@ -27,7 +28,7 @@ export function load(): Save {
     if (raw.mode === 'online') save.mode = 'online';
     if (raw.v === 2 || raw.table !== 'oak') save.table = tableFor(raw.table, 'everything');
     if (isLang(raw.lang)) save.lang = raw.lang;
-    save.sound = raw.sound === true;
+    save.sound = VOLUMES.includes(raw.sound as Volume) ? raw.sound! : (raw.sound as unknown) === true ? 'all' : 'off'; // it was on or off before there was music
     raw.outfits?.slice(0, 4).forEach((o, i) => { save.outfits[i] = dress(o, 'everything'); }); // checked against the wallet once it loads
   } catch { /* unreadable or blocked storage: start fresh */ }
   return save;
