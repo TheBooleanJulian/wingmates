@@ -1,0 +1,10 @@
+{
+  "seats": [
+    { "slot": "char_a", "main": "#d8a545", "tint": "#efd9a6", "deep": "#9a6f1f" },
+    { "slot": "char_b", "main": "#739b70", "tint": "#c3d5bd", "deep": "#48694a" },
+    { "slot": "char_c", "main": "#7f88b9", "tint": "#cbcfe4", "deep": "#525b8c" },
+    { "slot": "char_d", "main": "#c9716c", "tint": "#ecc5bf", "deep": "#8f423f" }
+  ],
+  "paper": "#f3ead9",
+  "ink": "#6b5b4a"
+}
