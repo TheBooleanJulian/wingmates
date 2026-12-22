@@ -1,0 +1,17 @@
+{
+  "name": "wingmates",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test tests/*.test.ts",
+    "coverage": "node --experimental-strip-types --disable-warning=ExperimentalWarning --experimental-test-coverage --test-coverage-include=engine/*.ts --test-coverage-branches=95 --test tests/*.test.ts",
+    "sim": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/sim.ts",
+    "board": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/board-svg.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.0"
+  }
+}

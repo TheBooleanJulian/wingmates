@@ -1,0 +1,927 @@
+Seed 39; char_a hard, char_b normal, char_c normal, char_d easy
+
+char_d rolls 3
+    no legal move
+char_a rolls 6
+    plane 0 launches
+    rolls again
+char_a rolls 1
+    plane 0: pad -> step 1
+char_b rolls 3
+    no legal move
+char_c rolls 6
+    plane 0 launches
+    rolls again
+char_c rolls 4
+    plane 0: pad -> step 4
+char_d rolls 5
+    no legal move
+char_a rolls 4
+    plane 0: step 1 -> step 5
+char_b rolls 2
+    no legal move
+char_c rolls 6
+    plane 1 launches
+    rolls again
+char_c rolls 2
+    plane 0: step 4 -> step 6
+    plane 0 jumps to step 10
+char_d rolls 5
+    no legal move
+char_a rolls 6
+    plane 1 launches
+    rolls again
+char_a rolls 6
+    plane 2 launches
+    rolls again
+char_a rolls 6
+    third 6 in a row: turn lost
+char_b rolls 6
+    plane 3 launches
+    rolls again
+char_b rolls 4
+    plane 3: pad -> step 4
+char_c rolls 6
+    plane 2 launches
+    rolls again
+char_c rolls 6
+    plane 3 launches
+    rolls again
+char_c rolls 5
+    plane 0: step 10 -> step 15
+char_d rolls 4
+    no legal move
+char_a rolls 5
+    plane 0: step 5 -> step 10
+    plane 0 jumps to step 14
+char_b rolls 3
+    plane 3: step 4 -> step 7
+char_c rolls 6
+    plane 1: pad -> step 6
+    plane 1 jumps to step 10
+    rolls again
+char_c rolls 2
+    plane 2: pad -> step 2
+    plane 2 jumps to step 6
+char_d rolls 4
+    no legal move
+char_a rolls 2
+    plane 1: pad -> step 2
+    plane 1 jumps to step 6
+char_b rolls 3
+    plane 3: step 7 -> step 10
+    plane 3 jumps to step 14
+char_c rolls 6
+    plane 3: pad -> step 6
+    plane 3 jumps to step 10
+    rolls again
+char_c rolls 3
+    plane 0: step 15 -> step 18
+    plane 0 takes the shortcut to step 30
+    plane 0 jumps to step 34
+char_d rolls 6
+    plane 3 launches
+    rolls again
+char_d rolls 5
+    plane 3: pad -> step 5
+char_a rolls 4
+    plane 0: step 14 -> step 18
+    plane 0 takes the shortcut to step 30
+    plane 0 jumps to step 34
+char_b rolls 4
+    plane 3: step 14 -> step 18
+    plane 3 takes the shortcut to step 30
+    plane 3 jumps to step 34
+char_c rolls 3
+    plane 0: step 34 -> step 37
+char_d rolls 2
+    plane 3: step 5 -> step 7
+char_a rolls 4
+    plane 0: step 34 -> step 38
+    plane 0 jumps to step 42
+char_b rolls 2
+    plane 3: step 34 -> step 36
+char_c rolls 6
+    plane 1: step 10 -> step 16
+    BONK: char_a plane 0 goes back to its hangar
+    rolls again
+char_c rolls 1
+    plane 0: step 37 -> step 38
+    plane 0 jumps to step 42
+char_d rolls 6
+    plane 0 launches
+    rolls again
+char_d rolls 6
+    plane 1 launches
+    rolls again
+char_d rolls 2
+    plane 0: pad -> step 2
+    plane 0 jumps to step 6
+char_a rolls 3
+    plane 1: step 6 -> step 9
+char_b rolls 4
+    plane 3: step 36 -> step 40
+char_c rolls 3
+    plane 1: step 16 -> step 19
+    BONK: char_d plane 0 goes back to its hangar
+char_d rolls 3
+    plane 3: step 7 -> step 10
+    plane 3 jumps to step 14
+    BONK: char_b plane 3 goes back to its hangar
+char_a rolls 5
+    plane 1: step 9 -> step 14
+    plane 1 jumps to step 18
+    plane 1 takes the shortcut to step 30
+char_b rolls 1
+    no legal move
+char_c rolls 6
+    plane 0: step 42 -> step 48
+    rolls again
+char_c rolls 1
+    plane 0: step 48 -> step 49
+char_d rolls 2
+    plane 1: pad -> step 2
+    plane 1 jumps to step 6
+    BONK: char_c plane 1 goes back to its hangar
+char_a rolls 6
+    plane 0 launches
+    rolls again
+char_a rolls 5
+    plane 0: pad -> step 5
+char_b rolls 2
+    no legal move
+char_c rolls 1
+    plane 0: step 49 -> step 50
+char_d rolls 6
+    plane 0 launches
+    rolls again
+char_d rolls 3
+    plane 3: step 14 -> step 17
+char_a rolls 3
+    plane 0: step 5 -> step 8
+char_b rolls 4
+    no legal move
+char_c rolls 6
+    plane 1 launches
+    rolls again
+char_c rolls 3
+    plane 0: step 50 -> home column 3
+char_d rolls 4
+    plane 3: step 17 -> step 21
+    BONK: char_a plane 0 goes back to its hangar
+char_a rolls 3
+    plane 1: step 30 -> step 33
+char_b rolls 4
+    no legal move
+char_c rolls 5
+    plane 0: home column 3 -> home column 4 (bounced)
+char_d rolls 2
+    plane 0: pad -> step 2
+    plane 0 jumps to step 6
+char_a rolls 3
+    plane 1: step 33 -> step 36
+    BONK: char_c plane 3 goes back to its hangar
+char_b rolls 5
+    no legal move
+char_c rolls 2
+    plane 1: pad -> step 2
+    plane 1 jumps to step 6
+char_d rolls 6
+    plane 2 launches
+    rolls again
+char_d rolls 5
+    plane 0: step 6 -> step 11
+char_a rolls 2
+    plane 1: step 36 -> step 38
+    plane 1 jumps to step 42
+char_b rolls 6
+    plane 0 launches
+    rolls again
+char_b rolls 2
+    plane 0: pad -> step 2
+    plane 0 jumps to step 6
+char_c rolls 2
+    plane 0: home column 4 -> HOME
+    plane 0 is home
+char_d rolls 4
+    plane 0: step 11 -> step 15
+char_a rolls 2
+    plane 2: pad -> step 2
+    BONK: char_d plane 0 goes back to its hangar
+    plane 2 jumps to step 6
+char_b rolls 4
+    plane 0: step 6 -> step 10
+    plane 0 jumps to step 14
+char_c rolls 1
+    plane 1: step 6 -> step 7
+char_d rolls 5
+    plane 3: step 21 -> step 26
+    plane 3 jumps to step 30
+char_a rolls 3
+    plane 1: step 42 -> step 45
+    BONK: char_d plane 1 goes back to its hangar
+char_b rolls 4
+    plane 0: step 14 -> step 18
+    plane 0 takes the shortcut to step 30
+    plane 0 jumps to step 34
+char_c rolls 4
+    plane 2: step 6 -> step 10
+    plane 2 jumps to step 14
+char_d rolls 6
+    plane 3: step 30 -> step 36
+    rolls again
+char_d rolls 6
+    plane 0 launches
+    rolls again
+char_d rolls 5
+    plane 3: step 36 -> step 41
+char_a rolls 3
+    plane 2: step 6 -> step 9
+char_b rolls 5
+    plane 0: step 34 -> step 39
+char_c rolls 4
+    plane 2: step 14 -> step 18
+    plane 2 takes the shortcut to step 30
+    plane 2 jumps to step 34
+char_d rolls 6
+    plane 1 launches
+    rolls again
+char_d rolls 2
+    plane 0: pad -> step 2
+    plane 0 jumps to step 6
+    BONK: char_a plane 1 goes back to its hangar
+char_a rolls 5
+    plane 2: step 9 -> step 14
+    plane 2 jumps to step 18
+    plane 2 takes the shortcut to step 30
+char_b rolls 4
+    plane 0: step 39 -> step 43
+char_c rolls 1
+    plane 2: step 34 -> step 35
+char_d rolls 6
+    plane 2: pad -> step 6
+    plane 2 jumps to step 10
+    rolls again
+char_d rolls 5
+    plane 1: pad -> step 5
+char_a rolls 3
+    plane 2: step 30 -> step 33
+    BONK: char_c plane 1 goes back to its hangar
+char_b rolls 3
+    plane 0: step 43 -> step 46
+    plane 0 jumps to step 50
+char_c rolls 5
+    plane 2: step 35 -> step 40
+char_d rolls 1
+    plane 2: step 10 -> step 11
+char_a rolls 6
+    plane 0 launches
+    rolls again
+char_a rolls 3
+    plane 0: pad -> step 3
+char_b rolls 6
+    plane 1 launches
+    rolls again
+char_b rolls 1
+    plane 1: pad -> step 1
+    BONK: char_c plane 2 goes back to its hangar
+char_c rolls 4
+    no legal move
+char_d rolls 3
+    plane 2: step 11 -> step 14
+    plane 2 jumps to step 18
+    plane 2 takes the shortcut to step 30
+char_a rolls 2
+    plane 0: step 3 -> step 5
+char_b rolls 1
+    plane 1: step 1 -> step 2
+    plane 1 jumps to step 6
+char_c rolls 2
+    no legal move
+char_d rolls 2
+    plane 2: step 30 -> step 32
+    BONK: char_b plane 1 goes back to its hangar
+char_a rolls 6
+    plane 0: step 5 -> step 11
+    BONK: char_b plane 0 goes back to its hangar
+    rolls again
+char_a rolls 4
+    plane 0: step 11 -> step 15
+char_b rolls 1
+    no legal move
+char_c rolls 6
+    plane 1 launches
+    rolls again
+char_c rolls 4
+    plane 1: pad -> step 4
+char_d rolls 3
+    plane 1: step 5 -> step 8
+char_a rolls 5
+    plane 2: step 33 -> step 38
+    plane 2 jumps to step 42
+char_b rolls 6
+    plane 0 launches
+    rolls again
+char_b rolls 1
+    plane 0: pad -> step 1
+char_c rolls 5
+    plane 1: step 4 -> step 9
+char_d rolls 3
+    plane 3: step 41 -> step 44
+char_a rolls 5
+    plane 2: step 42 -> step 47
+    BONK: char_d plane 1 goes back to its hangar
+char_b rolls 5
+    plane 0: step 1 -> step 6
+    BONK: char_d plane 2 goes back to its hangar
+    plane 0 jumps to step 10
+char_c rolls 5
+    plane 1: step 9 -> step 14
+    plane 1 jumps to step 18
+    plane 1 takes the shortcut to step 30
+char_d rolls 1
+    plane 0: step 6 -> step 7
+char_a rolls 5
+    plane 2: step 47 -> home column 2
+char_b rolls 3
+    plane 0: step 10 -> step 13
+char_c rolls 2
+    plane 1: step 30 -> step 32
+char_d rolls 2
+    plane 0: step 7 -> step 9
+char_a rolls 5
+    plane 0: step 15 -> step 20
+char_b rolls 2
+    plane 0: step 13 -> step 15
+char_c rolls 6
+    plane 2 launches
+    rolls again
+char_c rolls 4
+    plane 2: pad -> step 4
+char_d rolls 5
+    plane 3: step 44 -> step 49
+char_a rolls 3
+    plane 0: step 20 -> step 23
+char_b rolls 3
+    plane 0: step 15 -> step 18
+    plane 0 takes the shortcut to step 30
+    plane 0 jumps to step 34
+char_c rolls 1
+    plane 1: step 32 -> step 33
+char_d rolls 3
+    plane 3: step 49 -> home column 2
+char_a rolls 4
+    plane 2: home column 2 -> HOME
+    plane 2 is home
+char_b rolls 1
+    plane 0: step 34 -> step 35
+    BONK: char_d plane 0 goes back to its hangar
+char_c rolls 4
+    plane 1: step 33 -> step 37
+char_d rolls 1
+    plane 3: home column 2 -> home column 3
+char_a rolls 6
+    plane 1 launches
+    rolls again
+char_a rolls 6
+    plane 3 launches
+    rolls again
+char_a rolls 3
+    plane 0: step 23 -> step 26
+    plane 0 jumps to step 30
+    BONK: char_c plane 2 goes back to its hangar
+char_b rolls 5
+    plane 0: step 35 -> step 40
+char_c rolls 4
+    plane 1: step 37 -> step 41
+char_d rolls 3
+    plane 3: home column 3 -> HOME
+    plane 3 is home
+char_a rolls 1
+    plane 1: pad -> step 1
+    BONK: char_b plane 0 goes back to its hangar
+char_b rolls 4
+    no legal move
+char_c rolls 3
+    plane 1: step 41 -> step 44
+char_d rolls 4
+    no legal move
+char_a rolls 2
+    plane 3: pad -> step 2
+    plane 3 jumps to step 6
+char_b rolls 1
+    no legal move
+char_c rolls 5
+    plane 1: step 44 -> step 49
+char_d rolls 6
+    plane 2 launches
+    rolls again
+char_d rolls 6
+    plane 0 launches
+    rolls again
+char_d rolls 1
+    plane 0: pad -> step 1
+char_a rolls 5
+    plane 1: step 1 -> step 6
+    plane 1 jumps to step 10
+char_b rolls 6
+    plane 0 launches
+    rolls again
+char_b rolls 1
+    plane 0: pad -> step 1
+char_c rolls 4
+    plane 1: step 49 -> home column 3
+char_d rolls 6
+    plane 1 launches
+    rolls again
+char_d rolls 4
+    plane 0: step 1 -> step 5
+char_a rolls 5
+    plane 0: step 30 -> step 35
+char_b rolls 6
+    plane 1 launches
+    rolls again
+char_b rolls 2
+    plane 1: pad -> step 2
+    plane 1 jumps to step 6
+char_c rolls 4
+    plane 1: home column 3 -> home column 5 (bounced)
+char_d rolls 6
+    plane 1: pad -> step 6
+    plane 1 jumps to step 10
+    rolls again
+char_d rolls 2
+    plane 2: pad -> step 2
+    plane 2 jumps to step 6
+char_a rolls 3
+    plane 0: step 35 -> step 38
+    plane 0 jumps to step 42
+char_b rolls 3
+    plane 1: step 6 -> step 9
+char_c rolls 3
+    plane 1: home column 5 -> home column 4 (bounced)
+char_d rolls 3
+    plane 1: step 10 -> step 13
+char_a rolls 2
+    plane 0: step 42 -> step 44
+    BONK: char_d plane 0 goes back to its hangar
+char_b rolls 4
+    plane 0: step 1 -> step 5
+char_c rolls 2
+    plane 1: home column 4 -> HOME
+    plane 1 is home
+char_d rolls 3
+    plane 2: step 6 -> step 9
+char_a rolls 4
+    plane 1: step 10 -> step 14
+    plane 1 jumps to step 18
+    BONK: char_b plane 0 goes back to its hangar
+    plane 1 takes the shortcut to step 30
+char_b rolls 1
+    plane 1: step 9 -> step 10
+    plane 1 jumps to step 14
+char_c rolls 4
+    no legal move
+char_d rolls 6
+    plane 1: step 13 -> step 19
+    BONK: char_a plane 3 goes back to its hangar
+    rolls again
+char_d rolls 3
+    plane 2: step 9 -> step 12
+char_a rolls 5
+    plane 1: step 30 -> step 35
+char_b rolls 1
+    plane 1: step 14 -> step 15
+char_c rolls 5
+    no legal move
+char_d rolls 3
+    plane 1: step 19 -> step 22
+    plane 1 jumps to step 26
+char_a rolls 3
+    plane 1: step 35 -> step 38
+    plane 1 jumps to step 42
+char_b rolls 2
+    plane 1: step 15 -> step 17
+char_c rolls 1
+    no legal move
+char_d rolls 2
+    plane 1: step 26 -> step 28
+char_a rolls 6
+    plane 3 launches
+    rolls again
+char_a rolls 5
+    plane 0: step 44 -> step 49
+char_b rolls 2
+    plane 1: step 17 -> step 19
+char_c rolls 5
+    no legal move
+char_d rolls 3
+    plane 2: step 12 -> step 15
+char_a rolls 6
+    plane 0: step 49 -> home column 5
+    rolls again
+char_a rolls 2
+    plane 3: pad -> step 2
+    BONK: char_d plane 2 goes back to its hangar
+    plane 3 jumps to step 6
+char_b rolls 2
+    plane 1: step 19 -> step 21
+char_c rolls 6
+    plane 2 launches
+    rolls again
+char_c rolls 5
+    plane 2: pad -> step 5
+char_d rolls 2
+    plane 1: step 28 -> step 30
+    plane 1 jumps to step 34
+char_a rolls 4
+    plane 1: step 42 -> step 46
+    plane 1 jumps to step 50
+char_b rolls 5
+    plane 1: step 21 -> step 26
+    plane 1 jumps to step 30
+char_c rolls 4
+    plane 2: step 5 -> step 9
+char_d rolls 2
+    plane 1: step 34 -> step 36
+char_a rolls 3
+    plane 1: step 50 -> home column 3
+char_b rolls 4
+    plane 1: step 30 -> step 34
+    plane 1 jumps to step 38
+char_c rolls 5
+    plane 2: step 9 -> step 14
+    plane 2 jumps to step 18
+    plane 2 takes the shortcut to step 30
+    BONK: char_a plane 1 goes back to its hangar
+char_d rolls 6
+    plane 0 launches
+    rolls again
+char_d rolls 5
+    plane 1: step 36 -> step 41
+char_a rolls 6
+    plane 1 launches
+    rolls again
+char_a rolls 1
+    plane 0: home column 5 -> HOME
+    plane 0 is home
+char_b rolls 3
+    plane 1: step 38 -> step 41
+char_c rolls 1
+    plane 2: step 30 -> step 31
+char_d rolls 5
+    plane 0: pad -> step 5
+char_a rolls 4
+    plane 3: step 6 -> step 10
+    plane 3 jumps to step 14
+char_b rolls 5
+    plane 1: step 41 -> step 46
+    plane 1 jumps to step 50
+char_c rolls 4
+    plane 2: step 31 -> step 35
+char_d rolls 2
+    plane 1: step 41 -> step 43
+char_a rolls 3
+    plane 1: pad -> step 3
+char_b rolls 5
+    plane 1: step 50 -> home column 5
+char_c rolls 1
+    plane 2: step 35 -> step 36
+char_d rolls 6
+    plane 1: step 43 -> step 49
+    rolls again
+char_d rolls 2
+    plane 0: step 5 -> step 7
+char_a rolls 6
+    plane 1: step 3 -> step 9
+    rolls again
+char_a rolls 2
+    plane 1: step 9 -> step 11
+char_b rolls 3
+    plane 1: home column 5 -> home column 4 (bounced)
+char_c rolls 5
+    plane 2: step 36 -> step 41
+char_d rolls 1
+    plane 1: step 49 -> step 50
+char_a rolls 6
+    plane 1: step 11 -> step 17
+    rolls again
+char_a rolls 3
+    plane 1: step 17 -> step 20
+char_b rolls 4
+    plane 1: home column 4 -> home column 4 (bounced)
+char_c rolls 4
+    plane 2: step 41 -> step 45
+char_d rolls 3
+    plane 0: step 7 -> step 10
+    plane 0 jumps to step 14
+char_a rolls 4
+    plane 3: step 14 -> step 18
+    plane 3 takes the shortcut to step 30
+    plane 3 jumps to step 34
+char_b rolls 2
+    plane 1: home column 4 -> HOME
+    plane 1 is home
+char_c rolls 5
+    plane 2: step 45 -> step 50
+char_d rolls 5
+    plane 0: step 14 -> step 19
+char_a rolls 2
+    plane 1: step 20 -> step 22
+    plane 1 jumps to step 26
+char_b rolls 3
+    no legal move
+char_c rolls 3
+    plane 2: step 50 -> home column 3
+char_d rolls 6
+    plane 2 launches
+    rolls again
+char_d rolls 3
+    plane 0: step 19 -> step 22
+    plane 0 jumps to step 26
+char_a rolls 1
+    plane 1: step 26 -> step 27
+char_b rolls 4
+    no legal move
+char_c rolls 5
+    plane 2: home column 3 -> home column 4 (bounced)
+char_d rolls 3
+    plane 1: step 50 -> home column 3
+char_a rolls 4
+    plane 3: step 34 -> step 38
+    plane 3 jumps to step 42
+char_b rolls 2
+    no legal move
+char_c rolls 5
+    plane 2: home column 4 -> home column 3 (bounced)
+char_d rolls 3
+    plane 2: pad -> step 3
+    BONK: char_a plane 3 goes back to its hangar
+char_a rolls 1
+    plane 1: step 27 -> step 28
+char_b rolls 6
+    plane 0 launches
+    rolls again
+char_b rolls 2
+    plane 0: pad -> step 2
+    plane 0 jumps to step 6
+char_c rolls 5
+    plane 2: home column 3 -> home column 4 (bounced)
+char_d rolls 4
+    plane 0: step 26 -> step 30
+    plane 0 jumps to step 34
+char_a rolls 2
+    plane 1: step 28 -> step 30
+    plane 1 jumps to step 34
+char_b rolls 3
+    plane 0: step 6 -> step 9
+char_c rolls 4
+    plane 2: home column 4 -> home column 4 (bounced)
+char_d rolls 2
+    plane 1: home column 3 -> home column 5
+char_a rolls 6
+    plane 3 launches
+    rolls again
+char_a rolls 2
+    plane 3: pad -> step 2
+    plane 3 jumps to step 6
+char_b rolls 1
+    plane 0: step 9 -> step 10
+    plane 0 jumps to step 14
+char_c rolls 5
+    plane 2: home column 4 -> home column 3 (bounced)
+char_d rolls 4
+    plane 2: step 3 -> step 7
+char_a rolls 5
+    plane 1: step 34 -> step 39
+char_b rolls 5
+    plane 0: step 14 -> step 19
+char_c rolls 4
+    plane 2: home column 3 -> home column 5 (bounced)
+char_d rolls 1
+    plane 2: step 7 -> step 8
+char_a rolls 6
+    plane 1: step 39 -> step 45
+    rolls again
+char_a rolls 4
+    plane 3: step 6 -> step 10
+    plane 3 jumps to step 14
+char_b rolls 4
+    plane 0: step 19 -> step 23
+char_c rolls 6
+    plane 3 launches
+    rolls again
+char_c rolls 3
+    plane 2: home column 5 -> home column 4 (bounced)
+char_d rolls 4
+    plane 2: step 8 -> step 12
+char_a rolls 3
+    plane 1: step 45 -> step 48
+char_b rolls 3
+    plane 0: step 23 -> step 26
+    plane 0 jumps to step 30
+char_c rolls 6
+    plane 3: pad -> step 6
+    plane 3 jumps to step 10
+    rolls again
+char_c rolls 5
+    plane 2: home column 4 -> home column 3 (bounced)
+char_d rolls 4
+    plane 0: step 34 -> step 38
+    plane 0 jumps to step 42
+char_a rolls 1
+    plane 1: step 48 -> step 49
+char_b rolls 2
+    plane 0: step 30 -> step 32
+char_c rolls 2
+    plane 2: home column 3 -> home column 5
+char_d rolls 1
+    plane 1: home column 5 -> HOME
+    plane 1 is home
+char_a rolls 2
+    plane 1: step 49 -> home column 1
+char_b rolls 2
+    plane 0: step 32 -> step 34
+    plane 0 jumps to step 38
+    BONK: char_d plane 2 goes back to its hangar
+char_c rolls 5
+    plane 2: home column 5 -> home column 2 (bounced)
+char_d rolls 5
+    plane 0: step 42 -> step 47
+char_a rolls 1
+    plane 1: home column 1 -> home column 2
+char_b rolls 3
+    plane 0: step 38 -> step 41
+char_c rolls 1
+    plane 2: home column 2 -> home column 3
+char_d rolls 3
+    plane 0: step 47 -> step 50
+char_a rolls 6
+    plane 3: step 14 -> step 20
+    rolls again
+char_a rolls 3
+    plane 1: home column 2 -> home column 5
+char_b rolls 6
+    plane 2 launches
+    rolls again
+char_b rolls 2
+    plane 2: pad -> step 2
+    plane 2 jumps to step 6
+char_c rolls 2
+    plane 2: home column 3 -> home column 5
+char_d rolls 6
+    plane 2 launches
+    rolls again
+char_d rolls 2
+    plane 2: pad -> step 2
+    plane 2 jumps to step 6
+char_a rolls 2
+    plane 3: step 20 -> step 22
+    plane 3 jumps to step 26
+char_b rolls 4
+    plane 2: step 6 -> step 10
+    plane 2 jumps to step 14
+char_c rolls 2
+    plane 2: home column 5 -> home column 5 (bounced)
+char_d rolls 6
+    plane 2: step 6 -> step 12
+    rolls again
+char_d rolls 6
+    plane 2: step 12 -> step 18
+    plane 2 takes the shortcut to step 30
+    plane 2 jumps to step 34
+    rolls again
+char_d rolls 6
+    third 6 in a row: turn lost
+char_a rolls 2
+    plane 1: home column 5 -> home column 5 (bounced)
+char_b rolls 6
+    plane 3 launches
+    rolls again
+char_b rolls 5
+    plane 0: step 41 -> step 46
+    plane 0 jumps to step 50
+char_c rolls 4
+    plane 2: home column 5 -> home column 3 (bounced)
+char_d rolls 3
+    plane 0: step 50 -> home column 3
+char_a rolls 2
+    plane 1: home column 5 -> home column 5 (bounced)
+char_b rolls 4
+    plane 2: step 14 -> step 18
+    plane 2 takes the shortcut to step 30
+    BONK: char_d plane 0 goes back to its hangar
+    plane 2 jumps to step 34
+char_c rolls 4
+    plane 2: home column 3 -> home column 5 (bounced)
+char_d rolls 6
+    plane 0 launches
+    rolls again
+char_d rolls 6
+    plane 2: step 34 -> step 40
+    rolls again
+char_d rolls 2
+    plane 2: step 40 -> step 42
+    plane 2 jumps to step 46
+char_a rolls 1
+    plane 1: home column 5 -> HOME
+    plane 1 is home
+char_b rolls 6
+    plane 3: pad -> step 6
+    plane 3 jumps to step 10
+    rolls again
+char_b rolls 3
+    plane 3: step 10 -> step 13
+    BONK: char_a plane 3 goes back to its hangar
+char_c rolls 1
+    plane 2: home column 5 -> HOME
+    plane 2 is home
+char_d rolls 6
+    plane 0: pad -> step 6
+    plane 0 jumps to step 10
+    rolls again
+char_d rolls 1
+    plane 0: step 10 -> step 11
+char_a rolls 4
+    no legal move
+char_b rolls 4
+    plane 2: step 34 -> step 38
+    plane 2 jumps to step 42
+char_c rolls 1
+    plane 3: step 10 -> step 11
+char_d rolls 3
+    plane 0: step 11 -> step 14
+    plane 0 jumps to step 18
+    plane 0 takes the shortcut to step 30
+char_a rolls 2
+    no legal move
+char_b rolls 4
+    plane 2: step 42 -> step 46
+    plane 2 jumps to step 50
+char_c rolls 3
+    plane 3: step 11 -> step 14
+    plane 3 jumps to step 18
+    plane 3 takes the shortcut to step 30
+char_d rolls 1
+    plane 0: step 30 -> step 31
+char_a rolls 4
+    no legal move
+char_b rolls 4
+    plane 0: step 50 -> home column 4
+char_c rolls 5
+    plane 3: step 30 -> step 35
+char_d rolls 4
+    plane 0: step 31 -> step 35
+char_a rolls 4
+    no legal move
+char_b rolls 3
+    plane 0: home column 4 -> home column 5 (bounced)
+char_c rolls 1
+    plane 3: step 35 -> step 36
+char_d rolls 6
+    plane 0: step 35 -> step 41
+    rolls again
+char_d rolls 2
+    plane 2: step 46 -> step 48
+char_a rolls 4
+    no legal move
+char_b rolls 4
+    plane 0: home column 5 -> home column 3 (bounced)
+char_c rolls 5
+    plane 3: step 36 -> step 41
+char_d rolls 5
+    plane 2: step 48 -> home column 3
+char_a rolls 3
+    no legal move
+char_b rolls 2
+    plane 3: step 13 -> step 15
+    BONK: char_d plane 0 goes back to its hangar
+char_c rolls 6
+    plane 3: step 41 -> step 47
+    rolls again
+char_c rolls 3
+    plane 3: step 47 -> step 50
+char_d rolls 1
+    plane 2: home column 3 -> home column 4
+char_a rolls 3
+    no legal move
+char_b rolls 5
+    plane 0: home column 3 -> home column 4 (bounced)
+char_c rolls 5
+    plane 3: step 50 -> home column 5
+char_d rolls 3
+    plane 2: home column 4 -> home column 5 (bounced)
+char_a rolls 3
+    no legal move
+char_b rolls 5
+    plane 0: home column 4 -> home column 3 (bounced)
+char_c rolls 6
+    plane 3: home column 5 -> home column 1 (bounced)
+    rolls again
+char_c rolls 5
+    plane 3: home column 1 -> HOME
+    plane 3 is home
+*** char_c finishes, place 1
+Final order: char_c, char_a, char_d, char_b
+
+358 rolls

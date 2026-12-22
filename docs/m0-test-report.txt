@@ -1,0 +1,210 @@
+TAP version 13
+# Subtest: the track has 13 cells of each colour and neighbours never match
+ok 1 - the track has 13 cells of each colour and neighbours never match
+  ---
+  duration_ms: 3.4317
+  type: 'test'
+  ...
+# Subtest: own-colour steps are 2, 6, 10 ... 50 for every seat
+ok 2 - own-colour steps are 2, 6, 10 ... 50 for every seat
+  ---
+  duration_ms: 0.4061
+  type: 'test'
+  ...
+# Subtest: track cells sit on distinct points and consecutive cells touch
+ok 3 - track cells sit on distinct points and consecutive cells touch
+  ---
+  duration_ms: 0.5215
+  type: 'test'
+  ...
+# Subtest: the last track cell leads straight into the home column
+ok 4 - the last track cell leads straight into the home column
+  ---
+  duration_ms: 0.2478
+  type: 'test'
+  ...
+# Subtest: a drawn shortcut really passes over the cell the rules say it crosses
+ok 5 - a drawn shortcut really passes over the cell the rules say it crosses
+  ---
+  duration_ms: 0.3406
+  type: 'test'
+  ...
+# Subtest: hangar bays are distinct and off the track; only track steps have a track cell
+ok 6 - hangar bays are distinct and off the track; only track steps have a track cell
+  ---
+  duration_ms: 0.2815
+  type: 'test'
+  ...
+# Subtest: normal follows launch > capture > jump > furthest
+ok 7 - normal follows launch > capture > jump > furthest
+  ---
+  duration_ms: 24.5947
+  type: 'test'
+  ...
+# Subtest: hard takes a win when there is one
+ok 8 - hard takes a win when there is one
+  ---
+  duration_ms: 1.9679
+  type: 'test'
+  ...
+# Subtest: every level only ever returns legal moves
+ok 9 - every level only ever returns legal moves
+  ---
+  duration_ms: 22.9585
+  type: 'test'
+  ...
+# Subtest: whole games finish, stay valid and replay exactly from their seed
+ok 10 - whole games finish, stay valid and replay exactly from their seed
+  ---
+  duration_ms: 2166.7012
+  type: 'test'
+  ...
+# Subtest: setup rejects bad seat lists
+ok 11 - setup rejects bad seat lists
+  ---
+  duration_ms: 2.3154
+  type: 'test'
+  ...
+# Subtest: only a 6 leaves the hangar; it goes to the pad and gives another roll
+ok 12 - only a 6 leaves the hangar; it goes to the pad and gives another roll
+  ---
+  duration_ms: 2.1919
+  type: 'test'
+  ...
+# Subtest: a plain move walks each cell and passes the turn
+ok 13 - a plain move walks each cell and passes the turn
+  ---
+  duration_ms: 0.8178
+  type: 'test'
+  ...
+# Subtest: landing on own colour jumps once
+ok 14 - landing on own colour jumps once
+  ---
+  duration_ms: 0.2827
+  type: 'test'
+  ...
+# Subtest: jump then fly, and fly then jump, and then stop
+ok 15 - jump then fly, and fly then jump, and then stop
+  ---
+  duration_ms: 0.4598
+  type: 'test'
+  ...
+# Subtest: the last own-colour cell does not jump into the home column
+ok 16 - the last own-colour cell does not jump into the home column
+  ---
+  duration_ms: 0.3088
+  type: 'test'
+  ...
+# Subtest: landing captures every opposing plane on the cell, but never your own
+ok 17 - landing captures every opposing plane on the cell, but never your own
+  ---
+  duration_ms: 0.4013
+  type: 'test'
+  ...
+# Subtest: passing over a plane does not capture it
+ok 18 - passing over a plane does not capture it
+  ---
+  duration_ms: 0.2423
+  type: 'test'
+  ...
+# Subtest: captures happen at every stop of a chain, in order
+ok 19 - captures happen at every stop of a chain, in order
+  ---
+  duration_ms: 0.4004
+  type: 'test'
+  ...
+# Subtest: a flight captures on the home column it crosses, unless switched off
+ok 20 - a flight captures on the home column it crosses, unless switched off
+  ---
+  duration_ms: 0.3492
+  type: 'test'
+  ...
+# Subtest: planes on a pad or in a home column are safe from landings
+ok 21 - planes on a pad or in a home column are safe from landings
+  ---
+  duration_ms: 0.2114
+  type: 'test'
+  ...
+# Subtest: home needs an exact roll; an overshoot bounces back
+ok 22 - home needs an exact roll; an overshoot bounces back
+  ---
+  duration_ms: 0.3112
+  type: 'test'
+  ...
+# Subtest: three 6s in a row lose the turn; the flag turns that off
+ok 23 - three 6s in a row lose the turn; the flag turns that off
+  ---
+  duration_ms: 0.4164
+  type: 'test'
+  ...
+# Subtest: 6, 6, other, then a new turn starts the count again
+ok 24 - 6, 6, other, then a new turn starts the count again
+  ---
+  duration_ms: 0.2969
+  type: 'test'
+  ...
+# Subtest: the game ends at the first finisher, ranking by planes home, then distance, then seat
+ok 25 - the game ends at the first finisher, ranking by planes home, then distance, then seat
+  ---
+  duration_ms: 0.5076
+  type: 'test'
+  ...
+# Subtest: playOn continues for the other places and skips finished seats
+ok 26 - playOn continues for the other places and skips finished seats
+  ---
+  duration_ms: 1.1126
+  type: 'test'
+  ...
+# Subtest: illegal actions throw and the input state is never changed
+ok 27 - illegal actions throw and the input state is never changed
+  ---
+  duration_ms: 1.02
+  type: 'test'
+  ...
+# Subtest: dice are repeatable from a seed and fair
+ok 28 - dice are repeatable from a seed and fair
+  ---
+  duration_ms: 35.2253
+  type: 'test'
+  ...
+# Subtest: the engine imports nothing from outside its folder
+ok 29 - the engine imports nothing from outside its folder
+  ---
+  duration_ms: 1.543
+  type: 'test'
+  ...
+# Subtest: hard beats normal over 600 games
+ok 30 - hard beats normal over 600 games
+  ---
+  duration_ms: 18975.1171
+  type: 'test'
+  ...
+# Subtest: normal beats easy over 600 games
+ok 31 - normal beats easy over 600 games
+  ---
+  duration_ms: 4298.0554
+  type: 'test'
+  ...
+1..31
+# tests 31
+# suites 0
+# pass 31
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 19251.8809
+# start of coverage report
+# ----------------------------------------------------------
+# file      | line % | branch % | funcs % | uncovered lines
+# ----------------------------------------------------------
+# engine    |        |          |         | 
+#  board.ts | 100.00 |   100.00 |  100.00 | 
+#  bots.ts  | 100.00 |   100.00 |  100.00 | 
+#  index.ts | 100.00 |   100.00 |  100.00 | 
+#  rng.ts   | 100.00 |   100.00 |  100.00 | 
+#  rules.ts | 100.00 |   100.00 |  100.00 | 
+# ----------------------------------------------------------
+# all files | 100.00 |   100.00 |  100.00 | 
+# ----------------------------------------------------------
+# end of coverage report

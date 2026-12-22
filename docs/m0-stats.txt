@@ -1,0 +1,6 @@
+600 four-player games
+  easy: wins 11.0% of seats played (even = 25%)
+  normal: wins 22.4% of seats played (even = 25%)
+  hard: wins 41.6% of seats played (even = 25%)
+  rolls per game: median 331, shortest 155, longest 704
+  per game: 22.4 captures, 15.1 shortcut flights
