@@ -5,7 +5,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import layout from '../../art/layout.json';
 import { stepPoint, type Point, type Seat } from '../../engine/index.ts';
 import { COLOURS, PAPER } from './roster.ts';
-import { CAMERA } from './timing.ts';
+import { CAMERA } from '../../shared/timing.ts';
+import { retry } from './retry.ts';
 
 /** Board point (y up the board) to world space (y up off the table). */
 export const world = (p: Point, y = 0) => new THREE.Vector3(p.x, y, -p.y);
@@ -27,6 +28,8 @@ export class Stage {
   closeUp = CAMERA.closeUp;
   /** World x of the character the menu camera favours. */
   menuX = 0;
+  /** Upright screens: the strip between the player cards, in pixels from the top. The board stays inside it. */
+  gap = { top: 0, bottom: innerHeight };
   private now = { elev: 14, zoom: 1, menu: 1, target: new THREE.Vector3() };
   private rings: THREE.Mesh[] = [];
   private confetti: Confetti;
@@ -62,16 +65,16 @@ export class Stage {
 
   async load(base: string): Promise<void> {
     const loader = new THREE.TextureLoader();
-    const [board, wood] = await Promise.all([loader.loadAsync(`${base}board.png`), loader.loadAsync(`${base}wood.jpg`)]);
-    for (const t of [board, wood]) {
+    const [board, wood] = await Promise.all(['board.png', 'wood.jpg'].map((f) => retry(() => loader.loadAsync(base + f))));
+    for (const t of [board!, wood!]) {
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
     }
     const slab = new THREE.Mesh(new RoundedBoxGeometry(2 * HALF, 0.26, 2 * HALF, 4, 0.06), new THREE.MeshStandardMaterial({ color: PAPER, roughness: 0.7 }));
     slab.position.y = -0.132;
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(2 * HALF - 0.08, 2 * HALF - 0.08), new THREE.MeshStandardMaterial({ map: board, roughness: 0.7 }));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(2 * HALF - 0.08, 2 * HALF - 0.08), new THREE.MeshStandardMaterial({ map: board!, roughness: 0.7 }));
     face.rotation.x = -Math.PI / 2;
-    const table = new THREE.Mesh(new THREE.PlaneGeometry(84, 84), new THREE.MeshStandardMaterial({ map: wood, roughness: 0.55 }));
+    const table = new THREE.Mesh(new THREE.PlaneGeometry(84, 84), new THREE.MeshStandardMaterial({ map: wood!, roughness: 0.55 }));
     table.rotation.x = -Math.PI / 2;
     table.position.y = -0.27;
     for (const m of [slab, face, table]) m.receiveShadow = true;
@@ -150,7 +153,7 @@ export class Stage {
     };
 
     // Closest distance at which the whole board fits, leaving room for the player chips when upright.
-    const limitX = portrait ? 0.97 : 0.9, limitY = portrait ? 0.6 : 0.95;
+    const limitX = portrait ? 0.97 : 0.9, limitY = portrait ? Math.max(0.2, ((this.gap.bottom - this.gap.top) / innerHeight) * 0.97) : 0.95;
     let lo = 8, hi = 110, mid = 0;
     const span = () => {
       let x = 0, top = -9, bottom = 9;
@@ -169,7 +172,7 @@ export class Stage {
       const s = span();
       if (s.x > limitX || s.half > limitY) lo = mid; else hi = mid;
     }
-    const shift = span().centre - (portrait ? 0.17 : 0); // upright, the gap between the chips is above centre
+    const shift = span().centre - (portrait ? 1 - (this.gap.top + this.gap.bottom) / innerHeight : 0);
 
     // The menu looks at the line-up instead of the board.
     const m = n.menu;

@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The game (dist/) plus online rooms: one Durable Object per room, and one per
+  // visitor address that limits connection attempts. Deploy with `npm run deploy` (needs Node 22.19 or newer).
+  "name": "wingmates",
+  "account_id": "c580c4403524273d1bece674117472dd", // pinned so a deploy never lands in another account
+  "main": "server/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "./dist", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomObject" }, { "name": "DOORS", "class_name": "DoorObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomObject"] }, { "tag": "v2", "new_sqlite_classes": ["DoorObject"] }],
+  "routes": [{ "pattern": "wingmates.thebooleanjulian.dev", "custom_domain": true }],
+  "observability": { "enabled": true }
+}

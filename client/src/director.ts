@@ -1,25 +1,26 @@
-// Runs a game: asks people or bots for decisions, steps the engine, and plays its events on the table.
+// Runs a game: asks the table for decisions, steps the engine, and plays its events. Where decisions come
+// from (you, a bot, the server) is not its business.
 import * as THREE from 'three';
 import {
-  HOME, applyMove, applyRoll, chooseMove, createGame, legalMoves, nextDie, seedRng, stepPoint,
-  type Difficulty, type GameEvent, type GameState, type Seat,
+  HOME, applyMove, applyRoll, stepPoint,
+  type GameEvent, type GameState, type Seat,
 } from '../../engine/index.ts';
 import { inOut, linear, out, type Clock } from './clock.ts';
 import type { Stage } from './stage.ts';
 import { world } from './stage.ts';
 import { TOY_SCALE, type Toy, type ToyBox } from './toys.ts';
-import { CAMERA, T } from './timing.ts';
-import type { Outfit } from './roster.ts';
+import { CAMERA, T } from '../../shared/timing.ts';
+import type { Outfit } from '../../shared/protocol.ts';
 
-export interface Setup { seats: Seat[]; humans: Seat[]; level: Difficulty; outfits: Outfit[]; seed: number }
+/** A die value, a plane to move, or (online) a state to jump to. */
+export type Decision = { roll: number } | { plane: number } | { sync: GameState };
 
 /** What the director needs from the interface. */
 export interface Table {
-  turn(seat: Seat, human: boolean): void;
+  turn(seat: Seat): void;
   say(event: GameEvent): void;
   progress(state: GameState): void;
-  askRoll(seat: Seat): Promise<void>;
-  askMove(seat: Seat, moves: number[]): Promise<number>;
+  decide(state: GameState): Promise<Decision>;
 }
 
 interface Pose { at: THREE.Vector3; yaw: number; scale: number }
@@ -33,19 +34,14 @@ export class Director {
   private readonly stage: Stage;
   private readonly clock: Clock;
   private readonly table: Table;
-  private readonly setup: Setup;
 
-  constructor(stage: Stage, clock: Clock, box: ToyBox, table: Table, setup: Setup) {
-    [this.stage, this.clock, this.table, this.setup] = [stage, clock, table, setup];
-    this.state = createGame(setup.seats, {}, setup.seats[setup.seed % setup.seats.length]);
+  constructor(stage: Stage, clock: Clock, box: ToyBox, table: Table, state: GameState, outfits: Outfit[]) {
+    [this.stage, this.clock, this.table] = [stage, clock, table];
+    this.state = state;
     this.steps = this.state.planes.map((p) => [...p]);
-    this.toys = ([0, 1, 2, 3] as Seat[]).map((seat) => (setup.seats.includes(seat) ? [0, 1, 2, 3].map(() => box.make(seat, setup.outfits[seat]!)) : []));
+    this.toys = ([0, 1, 2, 3] as Seat[]).map((seat) => (state.seats.includes(seat) ? [0, 1, 2, 3].map(() => box.make(seat, outfits[seat]!)) : []));
     this.toys.flat().forEach((t) => stage.scene.add(t.root));
-    this.eachToy((toy, seat, plane) => {
-      const p = this.pose(seat, plane);
-      toy.root.position.copy(p.at);
-      toy.root.rotation.y = p.yaw;
-    });
+    this.place(state);
   }
 
   stop(): void {
@@ -62,48 +58,37 @@ export class Director {
 
   /** Plays to the end and returns the final state, or null if stopped early. */
   async run(): Promise<GameState | null> {
-    let dice = seedRng(this.setup.seed);
-    let mind = seedRng(this.setup.seed ^ 0x5bd1e995);
     this.stage.view = 'over';
     this.table.progress(this.state);
     while (this.state.phase !== 'over') {
-      const seat = this.state.turn;
-      const human = this.setup.humans.includes(seat);
-      let result;
-      if (this.state.phase === 'roll') {
-        this.table.turn(seat, human);
-        if (human) {
-          this.stage.view = 'over';
-          await this.table.askRoll(seat);
-        } else {
-          await this.clock.wait(T.botPause);
-        }
-        if (this.stopped) return null;
-        let value: number;
-        [value, dice] = nextDie(dice);
-        result = applyRoll(this.state, value);
-      } else {
-        const moves = legalMoves(this.state, this.state.die!);
-        let plane = moves[0]!;
-        if (!human) {
-          [plane, mind] = chooseMove(this.state, this.setup.level, mind);
-          await this.clock.wait(T.botPause);
-        } else if (moves.length > 1) {
-          this.stage.view = 'over';
-          plane = await this.table.askMove(seat, moves);
-        } else {
-          await this.clock.wait(T.onlyMovePause);
-        }
-        if (this.stopped) return null;
-        result = applyMove(this.state, plane);
-      }
-      this.state = result.state;
-      await this.play(result.events);
+      if (this.state.phase === 'roll') this.table.turn(this.state.turn);
+      const d = await this.table.decide(this.state);
       if (this.stopped) return null;
-      this.clock.rush = false;
+      if ('sync' in d) {
+        this.place(d.sync);
+      } else {
+        const result = 'roll' in d ? applyRoll(this.state, d.roll) : applyMove(this.state, d.plane);
+        this.state = result.state;
+        await this.play(result.events);
+        if (this.stopped) return null;
+        this.clock.rush = false;
+      }
       this.table.progress(this.state);
     }
     return this.state;
+  }
+
+  /** Put every toy where this state says, without animating. */
+  private place(state: GameState): void {
+    this.state = state;
+    this.steps = state.planes.map((p) => [...p]);
+    this.stage.die.group.visible = false;
+    this.eachToy((toy, seat, plane) => {
+      const p = this.pose(seat, plane);
+      toy.root.position.copy(p.at);
+      toy.root.rotation.y = p.yaw;
+      toy.root.scale.setScalar(p.scale);
+    });
   }
 
   private async play(events: GameEvent[]): Promise<void> {
@@ -275,7 +260,7 @@ export class Director {
     const yaw = facing(at, next, 0);
     const mates: string[] = [];
     this.steps.forEach((row, s) => {
-      if (!this.setup.seats.includes(s as Seat)) return;
+      if (!this.state.seats.includes(s as Seat)) return;
       row.forEach((other, i) => {
         if (other < 0 || other === HOME) return;
         const p = stepPoint(s as Seat, other);

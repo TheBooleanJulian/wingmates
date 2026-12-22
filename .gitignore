@@ -7,3 +7,4 @@ recordings/
 desktop.ini
 art/board.html
 __pycache__/
+.wrangler/

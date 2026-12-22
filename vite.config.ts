@@ -13,6 +13,7 @@ export default defineConfig({
   root: here('client'),
   base: './', // relative, so the itch.io embed works from any path
   define: { __VERSION__: JSON.stringify(`v${version} (${hash})`) },
-  server: { port: 8797, strictPort: true, host: '127.0.0.1', fs: { allow: [here('.')] } },
+  server: { port: 8797, strictPort: true, host: '127.0.0.1', fs: { allow: [here('.')] },
+    proxy: { '/api': { target: 'http://127.0.0.1:8787', ws: true } } }, // npm run dev:server
   build: { outDir: here('dist'), emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 900 },
 });

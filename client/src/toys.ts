@@ -1,6 +1,7 @@
 // Loads the plush models and builds toys: a character sitting in a felt plane, with real-time fur.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { retry } from './retry.ts';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Seat } from '../../engine/index.ts';
 import { COLOURS, ROSTER, WINGS, type Hat, type Outfit, type Wings } from './roster.ts';
@@ -93,7 +94,7 @@ export class ToyBox {
   private hats = new Map<string, THREE.BufferGeometry>();
 
   async load(url: string): Promise<void> {
-    const gltf = await new GLTFLoader().loadAsync(url);
+    const gltf = await retry(() => new GLTFLoader().loadAsync(url));
     gltf.scene.traverse((o) => { if (o instanceof THREE.Mesh) this.raw.set(o.name, o.geometry as THREE.BufferGeometry); });
     this.characters = ROSTER.map(({ slot }) => {
       // The dyes were mixed pale for Blender's fibres, which deepen them; do the same here.

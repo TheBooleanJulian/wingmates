@@ -64,7 +64,7 @@ Opus: implement rules as a pure, deterministic state machine (`engine/`) with se
 - **M1 — Stills:** board texture, one plush character modelled/rendered photoreal, camera framing stills ×3. Proof: stills sheet for Julian/M7Cat approval before building scene. **Gate: character originality check (§0).**
 - **M2 — Local playable:** Three.js scene, vs bots, full game loop, cosmetics stub (equip from local save). Proof: playable build link + full-game video/GIF.
 - **M3 — Online rooms:** Workers + DO, room code create/join, authoritative sync, reconnect, turn timer. Proof: two-browser test, latency + desync log.
-- **M4 — Public queue + economy:** matchmaking, Buttons, shop, persistence. Proof: end-to-end earn→buy→equip in public match.
+- **M4 — Public queue + economy:** matchmaking, Buttons, shop, persistence, sound (moved up from stretch, 2026-12-22). Proof: end-to-end earn→buy→equip in public match.
 - **M5 — Polish/release:** itch.io page, web deploy, credits (M7Cat idea credit), AI-use disclosure per platform rules.
 
 ## 7. Anti-scope (v1)
