@@ -4,7 +4,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { retry } from './retry.ts';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Seat } from '../../engine/index.ts';
-import { COLOURS, ROSTER, WINGS, type Hat, type Outfit, type Wings } from './roster.ts';
+import type { Hat, Outfit, Scarf, Wings } from '../../shared/shop.ts';
+import { COLOURS, ROSTER, SCARVES, WINGS } from './roster.ts';
 
 /** Fur layers: the main cost of a frame. */
 export const SHELLS = matchMedia('(pointer: coarse)').matches ? 6 : 10;
@@ -92,6 +93,7 @@ export class ToyBox {
   private characters: CharacterParts[] = [];
   private planes = new Map<string, PlaneParts>();
   private hats = new Map<string, THREE.BufferGeometry>();
+  private scarves = new Map<Scarf, THREE.BufferGeometry>();
 
   async load(url: string): Promise<void> {
     const gltf = await retry(() => new GLTFLoader().loadAsync(url));
@@ -110,7 +112,7 @@ export class ToyBox {
     const key = `${seat}-${wings}`;
     let p = this.planes.get(key);
     if (!p) {
-      const main = new THREE.Color(COLOURS[seat]!.main), deep = new THREE.Color(COLOURS[seat]!.deep), wing = new THREE.Color(WINGS[wings].colour);
+      const main = new THREE.Color(COLOURS[seat]!.main), deep = new THREE.Color(COLOURS[seat]!.deep), wing = new THREE.Color(WINGS[wings]);
       const paint = (c: THREE.Color) => c.copy(c.r > 0.5 ? main : c.g > 0.5 ? deep : wing);
       const [fur, trim, prop] = ['fur', 'trim', 'prop'].map((k) => recolour(this.raw.get(`plane_${k}`)!, paint)) as [THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry];
       prop.translate(0, -0.21, 0); // spin about the shaft
@@ -127,12 +129,19 @@ export class ToyBox {
     return g;
   }
 
+  private scarf(kind: Exclude<Scarf, 'none'>): THREE.BufferGeometry {
+    let g = this.scarves.get(kind);
+    if (!g) this.scarves.set(kind, g = buildScarf(SCARVES[kind]));
+    return g;
+  }
+
   make(seat: Seat, outfit: Outfit): Toy {
     const toy = new Toy(seat);
     const ch = this.characters[seat]!, pl = this.plane(seat, outfit.wings);
     const plush = furry(ch.fur, ch.coat, plushFur);
     plush.add(solid(ch.trim, felt), solid(ch.bead, bead));
     if (outfit.hat !== 'none') plush.add(solid(this.hat(outfit.hat, seat), felt));
+    if (outfit.scarf !== 'none') plush.add(solid(this.scarf(outfit.scarf), felt));
     plush.position.set(0, 0.2, -0.02);
     plush.scale.setScalar(0.76);
     const plane = furry(pl.fur, pl.coat, planeFur);
@@ -198,12 +207,54 @@ function buildHat(kind: Exclude<Hat, 'none'>, main: string): THREE.BufferGeometr
     parts.push(coloured(tube, '#c0453f'));
     parts.push(coloured(new THREE.TorusGeometry(0.205, 0.05, 12, 32).rotateX(Math.PI / 2).translate(0, 0.945, 0), '#fffaf0'));
     ball(0.055, '#fffaf0', 0.27, 1.1, -0.04);
+  } else if (kind === 'beanie') {
+    parts.push(coloured(new THREE.SphereGeometry(0.235, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.95, 1).translate(0, 0.92, 0), main));
+    for (let i = 0; i < 22; i++) { // ribbed brim
+      const a = (i / 22) * Math.PI * 2;
+      ball(0.04, cream, 0.232 * Math.cos(a), 0.935, 0.232 * Math.sin(a), 0.85, 1.35, 0.85);
+    }
+    ball(0.085, cream, 0, 1.17, 0);
+  } else if (kind === 'flowers') {
+    parts.push(coloured(new THREE.TorusGeometry(0.235, 0.024, 8, 36).rotateX(Math.PI / 2).translate(0, 0.91, 0), '#7f9b6a'));
+    const petals = ['#f6efe2', '#e39aa6', '#e8c25c', '#a9b6e0'];
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + Math.PI / 2, x = 0.245 * Math.cos(a), z = 0.245 * Math.sin(a);
+      for (let k = 0; k < 5; k++) {
+        const b = (k / 5) * Math.PI * 2;
+        ball(0.036, petals[i % 4]!, x + 0.04 * Math.cos(b) * Math.sin(a), 0.93 + 0.04 * Math.sin(b), z - 0.04 * Math.cos(b) * Math.cos(a));
+      }
+      ball(0.026, i % 4 === 2 ? '#8a5a35' : '#e8b545', x * 1.13, 0.935, z * 1.13);
+    }
+  } else if (kind === 'crown') {
+    const gold = '#e0ad3c';
+    parts.push(coloured(new THREE.CylinderGeometry(0.2, 0.185, 0.1, 32, 1, true).translate(0, 0.985, 0), gold));
+    parts.push(coloured(new THREE.CylinderGeometry(0.182, 0.17, 0.1, 32).translate(0, 0.98, 0), '#a8434a'));
+    parts.push(coloured(new THREE.TorusGeometry(0.192, 0.02, 10, 36).rotateX(Math.PI / 2).translate(0, 0.94, 0), '#c98f25'));
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + Math.PI / 2, x = 0.198 * Math.cos(a), z = 0.198 * Math.sin(a);
+      parts.push(coloured(new THREE.ConeGeometry(0.068, 0.15, 14).translate(x, 1.075, z), gold));
+      ball(0.03, i % 2 ? '#8fb7d6' : '#c9515a', x * 1.03, 1.155, z * 1.03);
+    }
   } else {
     parts.push(coloured(new THREE.CylinderGeometry(0.19, 0.21, 0.13, 28).translate(0, 0.98, 0), '#33374f'));
     parts.push(coloured(new THREE.BoxGeometry(0.5, 0.025, 0.5).rotateY(0.35).translate(0, 1.055, 0), '#3d4260'));
     ball(0.022, '#d8a545', 0, 1.075, 0);
     parts.push(coloured(new THREE.CylinderGeometry(0.008, 0.008, 0.27, 6).rotateZ(Math.PI / 2).translate(0.13, 1.074, 0.03), '#d8a545'));
     parts.push(coloured(new THREE.CylinderGeometry(0.01, 0.026, 0.13, 8).translate(0.265, 1.005, 0.03), '#d8a545'));
+  }
+  return mergeGeometries(parts);
+}
+
+/** Wound once round the neck with one end hanging down the front. */
+function buildScarf([a, b]: [string, string]): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [], N = 24;
+  for (let i = 0; i < N; i++) { // short lengths, so stripes can alternate
+    const arc = (Math.PI * 2) / N;
+    const g = new THREE.TorusGeometry(0.235, 0.062, 10, 3, arc * 1.04).rotateZ(i * arc).rotateX(Math.PI / 2).scale(1, 0.95, 0.92).translate(0, 0.4, 0);
+    parts.push(coloured(g, Math.floor(i / 2) % 2 ? a : b));
+  }
+  for (let i = 0; i < 4; i++) {
+    parts.push(coloured(new THREE.SphereGeometry(0.06, 14, 10).scale(1, 0.85, 0.5).rotateX(-0.25).translate(0.1 + i * 0.012, 0.36 - i * 0.052, 0.262 + i * 0.012), i % 2 ? a : b));
   }
   return mergeGeometries(parts);
 }

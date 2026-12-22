@@ -33,6 +33,9 @@ export const ONLINE = {
   turn: 30_000, // then the server plays a random legal move for you
   grace: 8_000, // a dropped player gets this long to come back before a bot plays their turns
   lobbyAway: 10 * 60_000, // time to go and paste the invite somewhere without losing your place
+  queue: 20_000, // a public game starts this long after the first player, with bots in the empty seats
+  fullTable: 3_000, // or this soon once four people are in
+  publicAway: 15_000, // a public lobby doesn't wait long for someone who dropped
   emptyRoom: 30 * 60_000, // an empty room is kept (and paused) this long
 };
 

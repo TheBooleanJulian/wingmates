@@ -1,6 +1,6 @@
 {
   "name": "wingmates",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p server",
     "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test tests/*.test.ts",
-    "coverage": "node --experimental-strip-types --disable-warning=ExperimentalWarning --experimental-test-coverage --test-coverage-include=engine/*.ts --test-coverage-include=shared/*.ts --test-coverage-include=server/room.ts --test-coverage-branches=95 --test tests/*.test.ts",
+    "coverage": "node --experimental-strip-types --disable-warning=ExperimentalWarning --experimental-test-coverage --test-coverage-include=engine/*.ts --test-coverage-include=shared/*.ts --test-coverage-include=server/room.ts --test-coverage-include=server/wallet.ts --test-coverage-branches=95 --test tests/*.test.ts",
     "sim": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/sim.ts",
     "board": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/board-svg.ts",
     "dev:server": "wrangler dev --port 8787",

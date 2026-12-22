@@ -4,10 +4,10 @@ import { applyMove, applyRoll, type GameState } from '../../engine/index.ts';
 import { checksum, type ClientMsg, type ErrorCode, type RoomView, type ServerMsg } from '../../shared/protocol.ts';
 import type { Seat } from '../../engine/index.ts';
 import { ONLINE } from '../../shared/timing.ts';
+import type { Paid } from '../../shared/shop.ts';
 import type { Decision } from './director.ts';
+import { SERVER } from './purse.ts';
 
-/** Empty means "the site this page came from". An embed elsewhere (itch.io) sets VITE_SERVER at build time. */
-const SERVER = (import.meta.env.VITE_SERVER as string | undefined) ?? location.origin;
 const KEY = 'wingmates.room';
 const PING_EVERY = 5000, DEAD_AFTER = 12_000;
 /** Longer than any turn plus its animation. If a game is this quiet the room missed its alarm; asking for a sync sets it again. */
@@ -21,6 +21,7 @@ export interface NetEvents {
   /** A new game, not a catch-up on the current one. */
   game(state: GameState, outfits: Extract<ServerMsg, { t: 'game' }>['outfits']): void;
   link(up: boolean): void;
+  paid(paid: Paid): void;
   lost(why: Lost): void;
 }
 
@@ -47,6 +48,7 @@ export class Net {
   private readonly on: NetEvents;
   private readonly me: Me;
   private code: string | null;
+  private readonly queueing: boolean;
   private ws: WebSocket | null = null;
   private token: string | undefined;
   private closed = false;
@@ -61,8 +63,10 @@ export class Net {
   private actAt = 0;
   private movedAt = 0;
 
-  constructor(code: string | null, me: Me, on: NetEvents) {
-    [this.code, this.me, this.on] = [code, me, on];
+  /** A room code, null for a new private room, or the public queue. */
+  constructor(to: string | null | { queue: true }, me: Me, on: NetEvents) {
+    const code = typeof to === 'string' ? to : null;
+    [this.code, this.me, this.on, this.queueing] = [code, me, on, !!to && !code];
     const saved = savedRoom();
     if (saved && saved.code === code) this.token = saved.token;
     this.connect();
@@ -113,7 +117,7 @@ export class Net {
   private connect(): void {
     const url = new URL('/api/play', SERVER);
     url.protocol = url.protocol === 'http:' ? 'ws:' : 'wss:';
-    if (this.code) url.searchParams.set('room', this.code);
+    if (this.code) url.searchParams.set('room', this.code); else if (this.queueing) url.searchParams.set('queue', '');
     let ws: WebSocket;
     try { ws = new WebSocket(url); } catch { return this.end('unreachable'); } // blocked by an embedding page
     this.ws = ws;
@@ -213,6 +217,7 @@ export class Net {
         this.setLeft(m.left);
         return this.push(m.act);
       }
+      case 'paid': return this.on.paid(m.paid);
       case 'error':
         saveRoom(null);
         return this.end(m.code);

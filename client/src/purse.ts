@@ -1,0 +1,60 @@
+// Your Buttons and items. They live on the server; this browser only holds the key to them.
+import type { ItemId, Paid, WalletView } from '../../shared/shop.ts';
+import { isWalletKey } from '../../shared/protocol.ts';
+
+/** Empty means "the site this page came from". An embed elsewhere (itch.io) sets VITE_SERVER at build time. */
+export const SERVER = (import.meta.env.VITE_SERVER as string | undefined) ?? location.origin;
+const KEY = 'wingmates.wallet';
+
+function readKey(): string {
+  try {
+    const saved = localStorage.getItem(KEY);
+    if (isWalletKey(saved)) return saved;
+  } catch { /* blocked storage: the wallet lasts as long as the page */ }
+  const key = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  try { localStorage.setItem(KEY, key); } catch { /* as above */ }
+  return key;
+}
+
+export class Purse {
+  readonly key = readKey();
+  /** Null until the server has answered. */
+  view: WalletView | null = null;
+
+  private async call<V>(path: string, body?: object): Promise<V | null> {
+    try {
+      const r = await fetch(new URL(path, SERVER), {
+        method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${this.key}` },
+        ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(8000),
+      });
+      return r.ok && r.status !== 204 ? await r.json() as V : null;
+    } catch { return null; } // offline: bot games still work, they just don't pay
+  }
+
+  async refresh(): Promise<boolean> {
+    const v = await this.call<WalletView>('/api/wallet');
+    if (v) this.view = v;
+    return v !== null;
+  }
+
+  async buy(item: ItemId): Promise<'ok' | 'owned' | 'poor' | 'unknown' | 'unreachable'> {
+    const r = await this.call<{ result: 'ok' | 'owned' | 'poor' | 'unknown'; wallet: WalletView }>('/api/buy', { item });
+    if (!r) return 'unreachable';
+    this.view = r.wallet;
+    return r.result;
+  }
+
+  soloStart(): void {
+    void this.call('/api/solo/start', {});
+  }
+
+  async soloFinish(place: number): Promise<Paid | 'too-short' | 'enough-today' | null> {
+    const r = await this.call<{ result: Paid | 'too-short' | 'enough-today' }>('/api/solo/finish', { place });
+    if (r && typeof r.result === 'object') this.paid(r.result);
+    return r?.result ?? null;
+  }
+
+  paid(p: Paid): void {
+    if (this.view) this.view = { ...this.view, buttons: p.buttons, firstWinReady: this.view.firstWinReady && !p.firstWin };
+  }
+}

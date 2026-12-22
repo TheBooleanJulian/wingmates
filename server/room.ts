@@ -5,16 +5,38 @@ import {
   type Difficulty, type GameState, type Result, type Seat,
 } from '../engine/index.ts';
 import { ONLINE, T, playTime } from '../shared/timing.ts';
-import {
-  HAT_IDS, WING_IDS, checksum,
-  type Act, type ClientMsg, type ErrorCode, type Outfit, type RoomView, type ServerMsg,
-} from '../shared/protocol.ts';
+import { CATALOGUE, dress, type Outfit } from '../shared/shop.ts';
+import { checksum, type Act, type ClientMsg, type ErrorCode, type RoomView, type ServerMsg } from '../shared/protocol.ts';
 
-export interface Player { id: number; token: string; seat: Seat; name: string; outfit: Outfit; awayAt: number | null }
+export interface Player {
+  id: number;
+  token: string;
+  seat: Seat;
+  name: string;
+  outfit: Outfit;
+  awayAt: number | null;
+  /** Where their Buttons go: the wallet's id, never its key. Null for someone without one. */
+  wallet: string | null;
+  owned: string[];
+  /** Turns they played, and turns the timer or a bot played for them, this game. */
+  acts: number;
+  covered: number;
+}
+
+/** A finished game still to be paid into a wallet. */
+export interface Owed { player: number; wallet: string; receipt: string; place: number; againstPeople: boolean }
 
 /** Everything about a room, as stored. */
 export interface RoomData {
   code: string;
+  open: 'private' | 'public';
+  /** Tells this room from a later one with the same code. */
+  born: number;
+  /** When a public game starts. */
+  startAt: number | null;
+  /** A public room is used once. */
+  spent: boolean;
+  owed: Owed[];
   phase: 'lobby' | 'playing';
   /** In order of arrival; the first one present is the host. */
   players: Player[];
@@ -41,12 +63,16 @@ export interface RoomIO {
   pace: number;
 }
 
-export const newRoom = (code: string, now: number): RoomData => ({
-  code, phase: 'lobby', players: [], nextId: 1, bots: 0, level: 'normal',
+export const newRoom = (code: string, now: number, open: RoomData['open'] = 'private'): RoomData => ({
+  code, open, born: now, startAt: null, spent: false, owed: [], phase: 'lobby', players: [], nextId: 1, bots: 0, level: 'normal',
   games: 0, game: null, seq: 0, outfits: [], readyAt: 0, emptyAt: now,
 });
 
 const SEATS: Seat[] = [0, 1, 2, 3];
+const RETRY_PAY = 15_000;
+/** Strangers get a name from here, so nobody can write to them through a name. */
+const FIRST = ['Sunny', 'Cosy', 'Merry', 'Sleepy', 'Brave', 'Fluffy', 'Lucky', 'Gentle', 'Jolly', 'Snug', 'Breezy', 'Bouncy'];
+const SECOND = ['Otter', 'Panda', 'Robin', 'Koala', 'Finch', 'Fox', 'Hedgehog', 'Seal', 'Badger', 'Puffin', 'Mole', 'Deer'];
 
 export class Room {
   readonly data: RoomData;
@@ -60,19 +86,25 @@ export class Room {
   // ---- people ----
 
   /** Seats a newcomer, or puts someone holding a valid token back in theirs. */
-  join(msg: Extract<ClientMsg, { t: 'join' }>): { id: number } | { error: ErrorCode } {
+  join(msg: Extract<ClientMsg, { t: 'join' }>, wallet: { id: string; owned: string[] } | null = null): { id: number } | { error: ErrorCode } {
     const d = this.data;
-    let p = msg.token ? d.players.find((q) => q.token === msg.token) : undefined;
+    let p = this.returning(msg.token, wallet?.id);
+    if (p && wallet) p.owned = wallet.owned;
     if (!p) {
-      if (d.phase === 'playing') return { error: 'started' };
+      if (d.phase === 'playing' || d.spent) return { error: 'started' };
       const free = this.freeSeats();
       if (!free.length) return { error: 'full' };
       p = {
-        id: d.nextId++, token: this.io.token(), name: msg.name, outfit: msg.outfit,
-        seat: free.includes(msg.seat) ? msg.seat : free[0]!, awayAt: null,
+        id: d.nextId++, token: this.io.token(), name: d.open === 'public' ? this.givenName() : msg.name,
+        outfit: dress(msg.outfit, wallet?.owned ?? []), seat: free.includes(msg.seat) ? msg.seat : free[0]!, awayAt: null,
+        wallet: wallet?.id ?? null, owned: wallet?.owned ?? [], acts: 0, covered: 0,
       };
       d.players.push(p);
       this.fitBots();
+      if (d.open === 'public') {
+        d.startAt ??= this.io.now() + ONLINE.queue * this.io.pace;
+        if (d.players.length === 4) d.startAt = Math.min(d.startAt, this.io.now() + ONLINE.fullTable * this.io.pace);
+      }
     }
     if (d.emptyAt !== null) { // the game was paused, so whoever's turn it is gets a full turn
       d.emptyAt = null;
@@ -83,6 +115,19 @@ export class Room {
     this.tellRoom();
     if (d.phase === 'playing') this.sendGame(p.id);
     return { id: p.id };
+  }
+
+  /** Someone who already has a seat here: by token, or by wallet if their browser lost the token. */
+  returning(token: string | undefined, wallet: string | undefined): Player | undefined {
+    return (token ? this.data.players.find((q) => q.token === token) : undefined)
+      ?? (wallet ? this.data.players.find((q) => q.wallet === wallet) : undefined);
+  }
+
+  /** May the queue still send people here? */
+  joinable(): boolean {
+    const d = this.data, now = this.io.now();
+    return d.open === 'public' && !d.spent && d.phase === 'lobby' && d.players.length < 4
+      && (d.startAt === null ? now - d.born < 10_000 : d.emptyAt === null && d.startAt - now > 1500 * this.io.pace);
   }
 
   /** Their connection dropped. They keep the seat for now. */
@@ -104,17 +149,19 @@ export class Room {
     this.tellRoom();
   }
 
-  handle(id: number, msg: ClientMsg): void {
+  /** `owned` is their wallet's current list, if it had to be looked up again. */
+  handle(id: number, msg: ClientMsg, owned?: string[]): void {
     const d = this.data;
     const p = this.player(id);
     if (!p) return;
-    const lobby = d.phase === 'lobby';
+    const lobby = d.phase === 'lobby' && !d.spent;
+    if (owned) p.owned = owned;
     switch (msg.t) {
       case 'me':
         if (!lobby) return;
         if (msg.seat === p.seat || this.freeSeats().includes(msg.seat)) p.seat = msg.seat;
-        p.name = msg.name;
-        p.outfit = msg.outfit;
+        if (d.open === 'private') p.name = msg.name;
+        p.outfit = dress(msg.outfit, p.owned);
         return this.tellRoom();
       case 'table':
         if (!lobby || this.host() !== p) return;
@@ -126,12 +173,18 @@ export class Room {
         if (lobby && this.host() === p && d.players.length + d.bots >= 2) this.start();
         return;
       case 'roll':
-        if (this.myTurn(p, msg.seq) && d.game!.phase === 'roll') this.step({ roll: this.die() });
+        if (this.myTurn(p, msg.seq) && d.game!.phase === 'roll') {
+          p.acts++;
+          this.step({ roll: this.die() });
+        }
         return;
       case 'move':
-        if (this.myTurn(p, msg.seq) && d.game!.phase === 'move' && legalMoves(d.game!, d.game!.die!).includes(msg.plane)) this.step({ plane: msg.plane });
+        if (this.myTurn(p, msg.seq) && d.game!.phase === 'move' && legalMoves(d.game!, d.game!.die!).includes(msg.plane)) {
+          p.acts++;
+          this.step({ plane: msg.plane });
+        }
         return;
-      case 'sync': return lobby ? this.tellRoom() : this.sendGame(id);
+      case 'sync': return d.phase === 'lobby' ? this.tellRoom() : this.sendGame(id);
       case 'leave': return this.leave(p);
       case 'join': return; // already in
     }
@@ -147,7 +200,8 @@ export class Room {
     if (taken.length === 1) free.sort((a, b) => Number((b - taken[0]! + 4) % 4 === 2) - Number((a - taken[0]! + 4) % 4 === 2));
     const seats = [...taken, ...free.slice(0, d.bots)].sort();
     d.outfits = SEATS.map((s) => d.players.find((p) => p.seat === s)?.outfit
-      ?? { hat: this.pick(HAT_IDS), wings: this.pick(WING_IDS) });
+      ?? { hat: this.any('hat'), scarf: this.any('scarf'), wings: this.any('wings'), die: 'ivory' });
+    for (const p of d.players) [p.acts, p.covered] = [0, 0];
     d.game = createGame(seats, {}, this.pick(seats));
     d.phase = 'playing';
     d.games++;
@@ -163,10 +217,27 @@ export class Room {
     d.game = state;
     d.seq++;
     d.readyAt = this.io.now() + playTime(events) * this.io.pace;
-    if (state.phase === 'over') d.phase = 'lobby'; // the room is ready for another game
+    if (state.phase === 'over') {
+      d.phase = 'lobby'; // ready for another game
+      d.spent = d.open === 'public';
+      this.settle(state.placements);
+    }
     const msg: ServerMsg = { t: 'step', seq: d.seq, act, check: checksum(state), left: this.left() };
     for (const p of d.players) this.io.send(p.id, msg);
     if (state.phase === 'over') this.tellRoom();
+  }
+
+  /** Work out who earned what. Only for people who played at least half of their own turns. */
+  private settle(placements: Seat[]): void {
+    const d = this.data;
+    const played = d.players.filter((p) => p.acts > 0 && p.acts >= p.covered);
+    for (const p of played) {
+      if (!p.wallet) continue;
+      d.owed.push({
+        player: p.id, wallet: p.wallet, receipt: `${d.code}-${d.born}-${d.games}`, place: placements.indexOf(p.seat) + 1,
+        againstPeople: played.some((q) => q !== p && q.wallet !== p.wallet),
+      });
+    }
   }
 
   /** Who decides next, and by when. Worked out from the stored data alone, so a restart changes nothing. */
@@ -192,8 +263,12 @@ export class Room {
   /** When tick() next has something to do. Whole milliseconds, rounded up: alarms drop fractions and would fire early. */
   wake(): number | null {
     const d = this.data;
-    if (d.emptyAt !== null) return Math.ceil(d.emptyAt + ONLINE.emptyRoom);
-    const times = d.phase === 'lobby' ? d.players.flatMap((p) => (p.awayAt === null ? [] : [p.awayAt + ONLINE.lobbyAway])) : [];
+    const times = d.owed.length ? [Math.max(this.io.now(), d.readyAt) + RETRY_PAY] : []; // paying failed: try again
+    if (d.emptyAt !== null) times.push(d.emptyAt + ONLINE.emptyRoom);
+    else if (d.phase === 'lobby') {
+      for (const p of d.players) if (p.awayAt !== null) times.push(p.awayAt + this.patience());
+      if (d.startAt !== null && !d.spent) times.push(d.startAt);
+    }
     const due = this.due();
     if (due) times.push(due.at);
     return times.length ? Math.ceil(Math.min(...times)) : null;
@@ -204,16 +279,22 @@ export class Room {
     const d = this.data, now = this.io.now();
     if (d.emptyAt !== null) return now < d.emptyAt + ONLINE.emptyRoom;
     if (d.phase === 'lobby') {
-      const stay = d.players.filter((p) => p.awayAt === null || now < p.awayAt + ONLINE.lobbyAway);
+      const stay = d.players.filter((p) => p.awayAt === null || now < p.awayAt + this.patience());
       if (stay.length < d.players.length) {
         d.players = stay;
         this.tellRoom();
+      }
+      if (d.startAt !== null && !d.spent && now >= d.startAt) {
+        d.bots = 4 - d.players.length;
+        this.start();
       }
       return true;
     }
     const due = this.due();
     if (!due || now < due.at) return true;
     const g = d.game!;
+    const p = d.players.find((q) => q.seat === g.turn);
+    if (p && due.by !== 'only-move') p.covered++;
     if (g.phase === 'roll') this.step({ roll: this.die() });
     else if (due.by === 'bot') this.step({ plane: chooseMove(g, d.level, Math.floor(this.io.random() * 2 ** 32))[0] });
     else this.step({ plane: this.pick(legalMoves(g, g.die!)) });
@@ -227,6 +308,7 @@ export class Room {
   }
 
   private host(): Player | undefined {
+    if (this.data.open === 'public') return undefined;
     return this.data.players.find((p) => p.awayAt === null) ?? this.data.players[0];
   }
 
@@ -243,6 +325,22 @@ export class Room {
     this.data.bots = Math.min(this.data.bots, 4 - this.data.players.length);
   }
 
+  /** How long a lobby keeps a place for someone who dropped. */
+  private patience(): number {
+    return this.data.open === 'public' ? ONLINE.publicAway : ONLINE.lobbyAway;
+  }
+
+  private givenName(): string {
+    for (;;) {
+      const name = `${this.pick(FIRST)} ${this.pick(SECOND)}`;
+      if (!this.data.players.some((p) => p.name === name)) return name;
+    }
+  }
+
+  private any<K extends 'hat' | 'scarf' | 'wings'>(kind: K): Outfit[K] {
+    return this.pick(Object.keys(CATALOGUE[kind])) as Outfit[K];
+  }
+
   private die(): number {
     return 1 + Math.floor(this.io.random() * 6);
   }
@@ -254,7 +352,7 @@ export class Room {
   private view(): RoomView {
     const d = this.data;
     return {
-      code: d.code, phase: d.phase, bots: d.bots, level: d.level, host: this.host()?.seat ?? null,
+      code: d.code, open: d.open, startsIn: d.startAt === null || d.spent || d.phase === 'playing' ? null : Math.max(0, d.startAt - this.io.now()), phase: d.phase, bots: d.bots, level: d.level, host: this.host()?.seat ?? null,
       players: d.players.map(({ seat, name, outfit, awayAt }) => ({ seat, name, outfit, here: awayAt === null })),
     };
   }

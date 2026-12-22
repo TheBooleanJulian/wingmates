@@ -1,12 +1,8 @@
 // What the browser and the server say to each other. The server never trusts a message: everything
 // from a client goes through parseClient().
 import type { Difficulty, GameState, Seat } from '../engine/index.ts';
+import { dress, type Outfit, type Paid } from './shop.ts';
 
-export const HAT_IDS = ['none', 'propeller', 'santa', 'graduation'] as const;
-export const WING_IDS = ['cream', 'cocoa', 'sky', 'night'] as const;
-export type Hat = (typeof HAT_IDS)[number];
-export type Wings = (typeof WING_IDS)[number];
-export interface Outfit { hat: Hat; wings: Wings }
 
 /** No 0/O, 1/I/L: codes get read out loud. */
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -15,7 +11,8 @@ export const NAME_LENGTH = 16;
 export const MAX_MESSAGE = 1000;
 
 export type ClientMsg =
-  | { t: 'join'; name: string; seat: Seat; outfit: Outfit; token?: string }
+  /** `token` is the key to a seat, `wallet` the key to your Buttons. */
+  | { t: 'join'; name: string; seat: Seat; outfit: Outfit; token?: string; wallet?: string }
   | { t: 'me'; name: string; seat: Seat; outfit: Outfit }
   | { t: 'table'; bots: number; level: Difficulty }
   | { t: 'start' }
@@ -28,6 +25,10 @@ export type ClientMsg =
 export interface PlayerView { seat: Seat; name: string; outfit: Outfit; here: boolean }
 export interface RoomView {
   code: string;
+  /** Public rooms come from the queue: no host, given names, and they start by themselves. */
+  open: 'private' | 'public';
+  /** Milliseconds until a public game starts. Null in a public lobby means its game is over. */
+  startsIn: number | null;
   phase: 'lobby' | 'playing';
   players: PlayerView[];
   host: Seat | null;
@@ -46,6 +47,8 @@ export type ServerMsg =
   | { t: 'game'; id: number; seq: number; state: GameState; outfits: Outfit[]; left: number | null }
   /** One roll or move. `check` is the checksum of the state after it; `left` is the time the next player has. */
   | { t: 'step'; seq: number; act: Act; check: string; left: number | null }
+  /** What the last game earned you. */
+  | { t: 'paid'; paid: Paid }
   | { t: 'error'; code: ErrorCode }
   | { t: 'replaced' };
 
@@ -58,11 +61,8 @@ export function cleanName(v: unknown): string {
   return [...s].slice(0, NAME_LENGTH).join('').trim() || 'Guest';
 }
 
-function parseOutfit(v: unknown): Outfit | null {
-  const o = v as Partial<Outfit> | null;
-  if (!o || !HAT_IDS.includes(o.hat as Hat) || !WING_IDS.includes(o.wings as Wings)) return null;
-  return { hat: o.hat!, wings: o.wings! };
-}
+/** 128 random bits in hex, made by the browser. */
+export const isWalletKey = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 
 /** A well-formed message with only known fields, or null. */
 export function parseClient(raw: unknown): ClientMsg | null {
@@ -73,11 +73,14 @@ export function parseClient(raw: unknown): ClientMsg | null {
   switch (m.t) {
     case 'join':
     case 'me': {
-      const outfit = parseOutfit(m.outfit);
-      if (!outfit || !isSeat(m.seat)) return null;
-      const who = { name: cleanName(m.name), seat: m.seat, outfit };
+      if (!isSeat(m.seat)) return null;
+      const who = { name: cleanName(m.name), seat: m.seat, outfit: dress(m.outfit, 'everything') };
       if (m.t === 'me') return { t: 'me', ...who };
-      return typeof m.token === 'string' ? { t: 'join', ...who, token: m.token } : { t: 'join', ...who };
+      return {
+        t: 'join', ...who,
+        ...(typeof m.token === 'string' ? { token: m.token } : {}),
+        ...(isWalletKey(m.wallet) ? { wallet: m.wallet } : {}),
+      };
     }
     case 'table': return isInt(m.bots, 0, 3) && isLevel(m.level) ? { t: 'table', bots: m.bots, level: m.level } : null;
     case 'roll': return isInt(m.seq, 0, 1e9) ? { t: 'roll', seq: m.seq } : null;

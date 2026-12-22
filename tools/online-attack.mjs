@@ -21,5 +21,16 @@ const n=open('ZZZZZ9'); await n.ready; await sleep(400); ok('unknown room', n.la
 other.send('{"t":"move","seq":1,"plane":99}'); await sleep(400); ok('malformed message drops only the sender', other.closed?.[0]===1008&&mover.closed===null);
 for(let i=0;i<40;i++) mover.send({t:'sync'}); await sleep(700); ok('flooding is cut off', mover.closed?.[0]===1008);
 await sleep(300); const r=open(code); await r.ready; r.send({t:'join',name:'x',seat:3,outfit:o,token:ta}); await sleep(600); ok('own token gets own seat back', r.last('room')?.you===0&&!!r.last('game')); r.send({t:'leave'});
+const H=U.replace(/^ws/,'http').replace('/api/play',''), key=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');
+const api=async(path,body,k=key,method=body===undefined?'GET':'POST')=>{const r=await fetch(H+path,{method,headers:k?{Authorization:'Bearer '+k}:{},...(body===undefined?{}:{body:typeof body==='string'?body:JSON.stringify(body)})}); const t=await r.text(); try{return{status:r.status,body:JSON.parse(t)}}catch{return{status:r.status,body:t}}};
+ok('wallets need a proper key', (await Promise.all([null,'x','../../etc',key.slice(1),key.toUpperCase()+'Z'].map(k=>api('/api/wallet',undefined,k)))).every(x=>x.status===401));
+ok('a new wallet is empty', (await api('/api/wallet')).body.buttons===0);
+ok('nothing is free that has a price', (await api('/api/buy',{item:'hat:crown'})).body.result==='poor'&&(await api('/api/buy',{item:'hat:__proto__'})).body.result==='unknown');
+ok('odd requests refused', (await Promise.all([api('/api/buy','not json'),api('/api/buy',{item:7}),api('/api/solo/finish',{place:0}),api('/api/solo/finish',{place:'1'}),api('/api/buy','x'.repeat(5000))])).every(x=>x.status===400)&&(await api('/api/buy',undefined)).status===405);
+await api('/api/solo/start',{}); ok('a made-up quick win pays nothing', (await api('/api/solo/finish',{place:1})).body.result==='too-short'&&(await api('/api/solo/finish',{place:1})).body.result==='too-short');
+const w=open(); await w.ready; w.send({t:'join',name:'W',seat:0,outfit:{hat:'crown',scarf:'candy',wings:'honey',die:'gold'},wallet:key}); await sleep(900);
+ok('unpaid clothes come off', JSON.stringify(w.last('room').room.players[0].outfit)==='{"hat":"none","scarf":"none","wings":"cream","die":"ivory"}');
+ok('wallet keys and ids are never sent out', !/wallet|owned/.test(JSON.stringify(w.got))&&!JSON.stringify(w.got).includes(key)); w.send({t:'leave'});
+const calls=await Promise.all(Array.from({length:70},()=>api('/api/wallet'))); ok('wallet calls get limited', calls.some(x=>x.status===429), `${calls.filter(x=>x.status===429).length} of 70 refused`);
 let refused=0; const many=Array.from({length:45},()=>open('ZZZZZ8')); await Promise.all(many.map(x=>x.ready)); await sleep(500); refused=many.filter(x=>!x.got.length).length; ok('bulk code guessing gets limited', refused>0, `${refused} of 45 refused`);
 process.exit(bad?1:0);

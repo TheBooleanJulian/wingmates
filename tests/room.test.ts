@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyMove, applyRoll, legalMoves, type GameEvent, type GameState, type Seat } from '../engine/index.ts';
 import { checksum, cleanName, parseClient, parseCode, type ClientMsg, type ServerMsg } from '../shared/protocol.ts';
+import type { Outfit } from '../shared/shop.ts';
 import { ONLINE, playTime } from '../shared/timing.ts';
 import { Room, newRoom } from '../server/room.ts';
 
-const outfit = { hat: 'none', wings: 'cream' } as const;
+const outfit = { hat: 'none', scarf: 'none', wings: 'cream', die: 'ivory' } as const;
 
 /** A room with a clock we control, and everything it sent. */
-function table(seed = 1) {
+function table(seed = 1, open: 'private' | 'public' = 'private') {
   let now = 1_000_000, x = seed, tokens = 0;
   const sent: { to: number; msg: ServerMsg }[] = [];
   const io = {
@@ -18,16 +19,17 @@ function table(seed = 1) {
     send: (to: number, msg: ServerMsg) => { sent.push({ to, msg: structuredClone(msg) }); },
     pace: 1,
   };
-  let room = new Room(newRoom('ABC234', now), io);
+  let room = new Room(newRoom('ABC234', now, open), io);
   return {
     sent,
     get d() { return room.data; },
     get now() { return now; },
-    join(name: string, seat: Seat, token?: string) {
-      const r = room.join({ t: 'join', name, seat, outfit, ...(token ? { token } : {}) });
+    join(name: string, seat: Seat, token?: string, wallet?: { id: string; owned: string[] }, wear: Outfit = outfit) {
+      const r = room.join({ t: 'join', name, seat, outfit: wear, ...(token ? { token } : {}) }, wallet);
       return 'id' in r ? r.id : r.error;
     },
-    say: (id: number, msg: ClientMsg) => room.handle(id, msg),
+    say: (id: number, msg: ClientMsg, owned?: string[]) => room.handle(id, msg, owned),
+    joinable: () => room.joinable(),
     gone: (id: number) => room.gone(id),
     /** Moves time on, running every alarm on the way. Returns false once the room is deleted. */
     pass(ms: number): boolean {
@@ -122,7 +124,7 @@ test('nobody is ever sent another player\'s token, or anything about future dice
   for (const { to, msg } of t.sent) {
     const text = JSON.stringify(msg);
     if (msg.t === 'joined') assert.equal(msg.token, to === ana ? 'secret-1' : 'secret-2');
-    else assert.ok(!text.includes('secret-'), text);
+    else assert.ok(!text.includes('secret-') && !text.includes('wallet'), text);
     if (msg.t === 'step') assert.deepEqual(Object.keys(msg).sort(), ['act', 'check', 'left', 'seq', 't']);
   }
 });
@@ -220,8 +222,7 @@ test('messages: only well-formed ones get through', () => {
   const bad = [
     '', 'null', '[]', '{', '"join"', '{"t":"nope"}', '{"t":"move","seq":0,"plane":4}', '{"t":"move","seq":0,"plane":"0"}',
     '{"t":"roll"}', '{"t":"roll","seq":-1}', '{"t":"table","bots":4,"level":"easy"}', '{"t":"table","bots":1,"level":"god"}',
-    '{"t":"me","name":"x","seat":4,"outfit":{"hat":"none","wings":"sky"}}', '{"t":"me","name":"x","seat":1,"outfit":{"hat":"__proto__","wings":"sky"}}',
-    '{"t":"me","name":"x","seat":1}', `{"t":"start","pad":"${'x'.repeat(2000)}"}`,
+    '{"t":"me","name":"x","seat":4,"outfit":{"hat":"none","wings":"sky"}}', '{"t":"me","name":"x"}', `{"t":"start","pad":"${'x'.repeat(2000)}"}`,
   ];
   for (const b of bad) assert.equal(parseClient(b), null, b.slice(0, 80));
   assert.equal(parseClient(new ArrayBuffer(4)), null);
@@ -249,4 +250,116 @@ test('playTime covers every animated event', () => {
   ];
   for (const e of events) assert.ok(playTime([e]) > base, e.type);
   assert.equal(playTime([captured, captured]), playTime([captured]));
+});
+
+/** Plays the running game out; `active` players answer at once, everyone else is left to the timer or bots. */
+function finish(t: ReturnType<typeof table>, active: number[]) {
+  for (let i = 0; i < 6000 && t.d.phase === 'playing'; i++) {
+    const g = t.d.game!, p = t.d.players.find((q) => q.seat === g.turn && active.includes(q.id));
+    if (!p) { t.alarm(); continue; }
+    const moves = g.phase === 'move' ? legalMoves(g, g.die!) : [];
+    t.say(p.id, g.phase === 'roll' ? { t: 'roll', seq: t.d.seq } : { t: 'move', seq: t.d.seq, plane: moves[0]! });
+  }
+  assert.equal(t.d.phase, 'lobby', 'the game finished');
+}
+const purse = (id: string, owned: string[] = []) => ({ id, owned });
+
+test('clothes you do not own come off, and ones you just bought go on', () => {
+  const t = table();
+  const fancy: Outfit = { hat: 'crown', scarf: 'mint', wings: 'sky', die: 'gold' };
+  const ana = t.join('Ana', 0, undefined, purse('w1', ['scarf:mint']), fancy) as number;
+  assert.deepEqual(t.d.players[0]!.outfit, { hat: 'none', scarf: 'mint', wings: 'sky', die: 'ivory' });
+  t.say(ana, { t: 'me', name: 'Ana', seat: 0, outfit: fancy });
+  assert.equal(t.d.players[0]!.outfit.hat, 'none');
+  t.say(ana, { t: 'me', name: 'Ana', seat: 0, outfit: fancy }, ['scarf:mint', 'hat:crown']);
+  assert.equal(t.d.players[0]!.outfit.hat, 'crown');
+  t.join('Ben', 1, undefined, undefined, fancy);
+  assert.deepEqual(t.d.players[1]!.outfit, { hat: 'none', scarf: 'none', wings: 'sky', die: 'ivory' }, 'no wallet, only free things');
+});
+
+test('a public game starts by itself after 20 seconds, with bots in the empty seats', () => {
+  const t = table(1, 'public');
+  assert.ok(t.joinable());
+  const a = t.join('rude words', 0) as number;
+  assert.match(t.d.players[0]!.name, /^[A-Z][a-z]+ [A-Z][a-z]+$/);
+  t.say(a, { t: 'me', name: 'rude words', seat: 1, outfit });
+  assert.doesNotMatch(t.d.players[0]!.name, /rude/);
+  assert.equal(t.last(a, 'room')!.room.host, null);
+  t.say(a, { t: 'start' }); t.say(a, { t: 'table', bots: 3, level: 'easy' });
+  t.pass(ONLINE.queue - 1000);
+  assert.equal(t.d.phase, 'lobby');
+  assert.ok(!t.joinable(), 'too late to send anyone else');
+  t.pass(1000);
+  assert.deepEqual([t.d.phase, t.d.game!.seats.length], ['playing', 4]);
+});
+
+test('four people start a public game early; it is used once', () => {
+  const t = table(1, 'public');
+  const all = [0, 1, 2, 3].map((s) => t.join('x', s as Seat) as number);
+  assert.equal(new Set(t.d.players.map((p) => p.name)).size, 4);
+  assert.ok(!t.joinable());
+  t.pass(ONLINE.fullTable);
+  assert.equal(t.d.phase, 'playing');
+  finish(t, all);
+  assert.ok(!t.joinable());
+  t.say(all[0]!, { t: 'leave' });
+  assert.equal(t.join('y', 0), 'started');
+  t.pass(120_000);
+  assert.equal(t.d.games, 1);
+});
+
+test('a public lobby drops people who left after 15 seconds, and the queue avoids abandoned ones', () => {
+  const t = table(1, 'public');
+  const a = t.join('a', 0) as number; t.join('b', 1);
+  t.gone(a);
+  t.pass(ONLINE.publicAway);
+  assert.equal(t.d.players.length, 1);
+  t.gone(t.d.players[0]!.id);
+  assert.ok(!t.joinable());
+  const unused = table(1, 'public');
+  unused.pass(10_000);
+  assert.ok(!unused.joinable(), 'nobody ever came');
+});
+
+test('pay: full between people, half against bots, by place, once per game', () => {
+  const t = table();
+  const ana = t.join('Ana', 0, undefined, purse('w1')) as number, ben = t.join('Ben', 2, undefined, purse('w2')) as number;
+  t.say(ana, { t: 'start' });
+  finish(t, [ana, ben]);
+  assert.deepEqual(t.d.owed.map((o) => [o.wallet, o.place, o.againstPeople]).sort(), [['w1', t.d.game!.placements.indexOf(0) + 1, true], ['w2', t.d.game!.placements.indexOf(2) + 1, true]]);
+  assert.ok(t.wake()! > t.now, 'an alarm will retry until paid');
+  const first = t.d.owed[0]!.receipt;
+  t.d.owed = [];
+  t.say(ana, { t: 'start' });
+  finish(t, [ana, ben]);
+  assert.notEqual(t.d.owed[0]!.receipt, first);
+
+  const solo = table();
+  const one = solo.join('Ana', 0, undefined, purse('w1')) as number;
+  solo.say(one, { t: 'table', bots: 3, level: 'easy' }); solo.say(one, { t: 'start' });
+  finish(solo, [one]);
+  assert.deepEqual(solo.d.owed.map((o) => o.againstPeople), [false]);
+});
+
+test('letting the timer play, leaving, or playing yourself does not pay as a game against people', () => {
+  const idle = duelWith('w1', 'w2');
+  finish(idle.t, [idle.ana]);
+  assert.deepEqual(idle.t.d.owed.map((o) => [o.wallet, o.againstPeople]), [['w1', false]]);
+  const quit = duelWith('w1', 'w2');
+  quit.t.say(quit.ben, { t: 'leave' });
+  finish(quit.t, [quit.ana]);
+  assert.deepEqual(quit.t.d.owed.map((o) => [o.wallet, o.againstPeople]), [['w1', false]]);
+});
+function duelWith(a: string, b: string) {
+  const t = table();
+  const ana = t.join('Ana', 0, undefined, purse(a)) as number, ben = t.join('Ben', 2, undefined, purse(b)) as number;
+  t.say(ana, { t: 'start' });
+  return { t, ana, ben };
+}
+
+test('the same wallet cannot take two seats: it gets its first one back', () => {
+  const t = table();
+  const a = t.join('Ana', 0, undefined, purse('w1'));
+  assert.equal(t.join('Ana again', 1, undefined, purse('w1')), a);
+  assert.equal(t.d.players.length, 1);
 });
