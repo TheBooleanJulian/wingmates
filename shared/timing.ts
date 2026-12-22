@@ -13,6 +13,8 @@ export const T = {
   botPause: 350, // before a bot rolls, and again before it moves
   onlyMovePause: 250, // before your move plays itself when just one plane can go
   noMovePause: 550,
+  hurry: 5, // a tap plays the rest of the move this many times faster
+  noHurry: 450, // but not a tap this soon after the move began or after another tap: that's just an eager finger
 };
 
 export const CAMERA = {
@@ -31,6 +33,8 @@ export const CAMERA = {
 /** Online only. The server uses these, and playTime() below, to pace rooms. */
 export const ONLINE = {
   turn: 30_000, // then the server plays a random legal move for you
+  idleAfter: 2, // let the timer run out this many times in a row and a bot plays for you until you're back
+  emoteGap: 1_500, // one emote per player in this time
   grace: 8_000, // a dropped player gets this long to come back before a bot plays their turns
   lobbyAway: 10 * 60_000, // time to go and paste the invite somewhere without losing your place
   queue: 20_000, // a public game starts this long after the first player, with bots in the empty seats

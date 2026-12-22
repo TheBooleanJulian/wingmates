@@ -18,10 +18,18 @@ export type ClientMsg =
   /** `seq` is the last step seen, so a click that arrives after the timer already played is ignored. */
   | { t: 'roll'; seq: number }
   | { t: 'move'; seq: number; plane: number }
+  /** Back after a bot took over for not playing. Playing or sending an emote says the same. */
+  | { t: 'back' }
+  | { t: 'emote'; emote: Emote }
   | { t: 'sync' }
   | { t: 'leave' };
 
-export interface PlayerView { seat: Seat; name: string; outfit: Outfit; here: boolean }
+/** All that players can say to each other: there is no chat. */
+export const EMOTES = ['happy', 'laugh', 'love', 'wow', 'cry', 'angry'] as const;
+export type Emote = (typeof EMOTES)[number];
+
+/** `idle`: connected, but let the timer run out so often that a bot plays for them until they're back. */
+export interface PlayerView { seat: Seat; name: string; outfit: Outfit; here: boolean; idle: boolean }
 export interface RoomView {
   code: string;
   /** Public rooms come from the queue: no host, given names, and they start by themselves. */
@@ -35,6 +43,8 @@ export interface RoomView {
   level: Difficulty;
   /** The host's table. Null in public rooms, where everyone sees their own. */
   table: Table | null;
+  /** Milliseconds the player whose turn it is has left; null when nobody is being waited for. */
+  left: number | null;
 }
 
 /** Strangers get a name made of these, so nobody can write to them through a name. */
@@ -54,6 +64,7 @@ export type ServerMsg =
   | { t: 'game'; id: number; seq: number; state: GameState; outfits: Outfit[]; table: Table | null; left: number | null }
   /** One roll or move. `check` is the checksum of the state after it; `left` is the time the next player has. */
   | { t: 'step'; seq: number; act: Act; check: string; left: number | null }
+  | { t: 'emote'; seat: Seat; emote: Emote }
   /** What the last game earned you. */
   | { t: 'paid'; paid: Paid }
   | { t: 'error'; code: ErrorCode }
@@ -92,7 +103,8 @@ export function parseClient(raw: unknown): ClientMsg | null {
     case 'table': return isInt(m.bots, 0, 3) && isLevel(m.level) ? { t: 'table', bots: m.bots, level: m.level } : null;
     case 'roll': return isInt(m.seq, 0, 1e9) ? { t: 'roll', seq: m.seq } : null;
     case 'move': return isInt(m.seq, 0, 1e9) && isInt(m.plane, 0, 3) ? { t: 'move', seq: m.seq, plane: m.plane } : null;
-    case 'start': case 'sync': case 'leave': return { t: m.t };
+    case 'emote': return EMOTES.includes(m.emote as Emote) ? { t: 'emote', emote: m.emote as Emote } : null;
+    case 'start': case 'sync': case 'leave': case 'back': return { t: m.t };
     default: return null;
   }
 }

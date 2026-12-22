@@ -1,4 +1,6 @@
 import { CATALOGUE, type ItemId, type Kind } from '../../../shared/shop.ts';
+import type { Emote } from '../../../shared/protocol.ts';
+import type { Volume } from '../sound.ts';
 import type { Difficulty } from '../../../engine/index.ts';
 
 export interface Who { you: boolean; name: string }
@@ -25,7 +27,11 @@ export interface Words {
   lost: Record<'not-found' | 'full' | 'started' | 'busy' | 'unreachable' | 'replaced', string>;
   /** `n` is already written out, like 1,200. */
   buttons(n: string, count: number): string; offline: string; firstWinReady: string;
-  dressUp: string; done: string; sound: string; soundOn: string; soundOff: string;
+  dressUp: string; done: string; volume: Record<Volume, string>;
+  emotes: string; faces: Record<Emote, string>;
+  codeCopied: string; codeShown: string; restored(buttons: string): string; sameSave: string; badSave: string; saveUnreachable: string;
+  /** Free this month, and the button that takes it home. */
+  gift: string; takeGift: string;
   tabs: Record<'week' | Kind, string>;
   thisWeek: string; forToy(name: string): string; tableNote: string;
   items: ItemNames;
@@ -75,7 +81,11 @@ export const en: Words = {
     replaced: 'This room is now open in another tab.',
   },
   buttons: (n, count) => `${n} Button${count === 1 ? '' : 's'}`, offline: 'Buttons offline', firstWinReady: 'Your first win today pays 100 extra',
-  dressUp: 'Dress up', done: 'Done', sound: 'Sound', soundOn: 'Sound is on', soundOff: 'Sound is off',
+  dressUp: 'Dress up', done: 'Done', volume: { all: 'Sound and music on', effects: 'Sound on, music off', off: 'Sound off' },
+  emotes: 'Emotes', faces: { happy: 'Happy', laugh: 'Laughing', love: 'Love it', wow: 'Wow', cry: 'Crying', angry: 'Angry' },
+  codeCopied: 'Copied. Paste it somewhere safe.', codeShown: 'Write this down somewhere safe.', restored: (b) => `Welcome back! You have ${b}.`,
+  sameSave: "That's the save this browser already uses.", badSave: "That isn't a save code. Check for a mistyped letter.", saveUnreachable: "Couldn't load that save. Nothing changed; try again in a minute.",
+  gift: 'December gift', takeGift: 'Take it home, free',
   tabs: { week: 'This week', hat: 'Hats', scarf: 'Scarves', wings: 'Wings', plane: 'Planes', die: 'Dice', table: 'Tables' },
   thisWeek: 'Picked for this week', forToy: (name) => `For ${name}`, tableNote: "Your table. In a friend's room, you play on the host's.",
   items: {

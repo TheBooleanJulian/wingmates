@@ -31,6 +31,8 @@ interface Pose { at: THREE.Vector3; yaw: number; scale: number }
 export class Director {
   state: GameState;
   readonly toys: Toy[][];
+  /** When the move on the table began (performance.now()), or null while nothing moves. */
+  movingSince: number | null = null;
   private steps: number[][];
   private stopped = false;
   private lowUntil = 0;
@@ -73,7 +75,9 @@ export class Director {
       } else {
         const result = 'roll' in d ? applyRoll(this.state, d.roll) : applyMove(this.state, d.plane);
         this.state = result.state;
+        this.movingSince = performance.now();
         await this.play(result.events);
+        this.movingSince = null;
         if (this.stopped) return null;
         this.clock.rush = false;
       }

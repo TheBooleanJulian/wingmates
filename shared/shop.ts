@@ -34,6 +34,15 @@ export function priceOf(id: string): number | null {
   return Object.hasOwn(items, value!) ? items[value!]! : null;
 }
 
+/** Free to take home in one month of every year (1 to 12, Singapore time), and yours to keep after it. */
+export const GIFTS: Readonly<Partial<Record<ItemId, number>>> = { 'hat:santa': 12 };
+export const isGift = (id: string, now: number): boolean => {
+  const month = Object.hasOwn(GIFTS, id) ? GIFTS[id as ItemId] : undefined;
+  return month !== undefined && new Date(now + 8 * 3600_000).getUTCMonth() + 1 === month;
+};
+/** What it costs today. */
+export const costOf = (id: string, now: number): number | null => (isGift(id, now) ? 0 : priceOf(id));
+
 export const owns = (owned: readonly string[], id: string): boolean => priceOf(id) === 0 || owned.includes(id);
 
 /** Anything unknown, missing or not owned becomes the plain version. */
@@ -56,11 +65,11 @@ export const FIRST_WIN = 100;
 export const payFor = (place: number, againstPeople: boolean): number => Math.floor((PLACE_PAY[place - 1] ?? 0) * (againstPeople ? 1 : 0.5));
 
 const WEEK = 7 * 24 * 3600_000;
-/** Three paid items to show off this week. The same for everyone, worked out from the date. */
+/** Three paid items to show off this week, gifts first. The same for everyone, worked out from the date. */
 export function featured(now: number): ItemId[] {
   const paid = KINDS.flatMap((k) => Object.entries(CATALOGUE[k]).filter(([, price]) => price > 0).map(([v]): ItemId => `${k}:${v}`));
   const week = Math.floor(now / WEEK);
-  return [0, 1, 2].map((i) => paid[(week * 3 + i * 5) % paid.length]!);
+  return [...new Set([...paid.filter((id) => isGift(id, now)), ...[0, 1, 2].map((i) => paid[(week * 3 + i * 5) % paid.length]!)])].slice(0, 3);
 }
 
 export interface Paid { place: number; pay: number; firstWin: number; buttons: number }

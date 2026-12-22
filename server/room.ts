@@ -23,6 +23,8 @@ export interface Player {
   /** Turns they played, and turns the timer or a bot played for them, this game. */
   acts: number;
   covered: number;
+  /** Times in a row the timer ran out on them. */
+  idle: number;
 }
 
 /** A finished game still to be paid into a wallet. */
@@ -79,6 +81,8 @@ const RETRY_PAY = 15_000, RETRY_EMPTY = 10 * 60_000, KEEP_OWED = 3 * 24 * 3600_0
 export class Room {
   readonly data: RoomData;
   private readonly io: RoomIO;
+  /** When each player last sent an emote. Not worth storing. */
+  private readonly waved = new Map<number, number>();
 
   constructor(data: RoomData, io: RoomIO) {
     this.data = data;
@@ -99,7 +103,7 @@ export class Room {
       p = {
         id: d.nextId++, token: this.io.token(), name: d.open === 'public' ? this.givenName() : msg.name,
         outfit: dress(msg.outfit, wallet?.owned ?? []), table: tableFor(msg.table, wallet?.owned ?? []), seat: free.includes(msg.seat) ? msg.seat : free[0]!, awayAt: null,
-        wallet: wallet?.id ?? null, owned: wallet?.owned ?? [], acts: 0, covered: 0,
+        wallet: wallet?.id ?? null, owned: wallet?.owned ?? [], acts: 0, covered: 0, idle: 0,
       };
       d.players.push(p);
       this.fitBots();
@@ -113,6 +117,7 @@ export class Room {
       d.readyAt = Math.max(d.readyAt, this.io.now());
     }
     p.awayAt = null;
+    p.idle = 0;
     this.io.send(p.id, { t: 'joined', code: d.code, token: p.token });
     this.tellRoom();
     if (d.phase === 'playing') this.sendGame(p.id);
@@ -158,6 +163,7 @@ export class Room {
     if (!p) return;
     const lobby = d.phase === 'lobby' && !d.spent;
     if (owned) p.owned = owned;
+    if (msg.t === 'roll' || msg.t === 'move' || msg.t === 'emote' || msg.t === 'back') this.back(p);
     switch (msg.t) {
       case 'me':
         if (!lobby) return;
@@ -187,10 +193,30 @@ export class Room {
           this.step({ plane: msg.plane });
         }
         return;
+      case 'emote': {
+        const now = this.io.now();
+        if (now - (this.waved.get(id) ?? -Infinity) < ONLINE.emoteGap) return;
+        this.waved.set(id, now);
+        for (const q of d.players) this.io.send(q.id, { t: 'emote', seat: p.seat, emote: msg.emote });
+        return;
+      }
+      case 'back': return; // done above
       case 'sync': return d.phase === 'lobby' ? this.tellRoom() : this.sendGame(id);
       case 'leave': return this.leave(p);
       case 'join': return; // already in
     }
+  }
+
+  /** They're playing again. */
+  private back(p: Player): void {
+    const was = this.isIdle(p);
+    p.idle = 0;
+    if (was) this.tellRoom();
+  }
+
+  /** `idle` is missing in rooms stored before it existed. */
+  private isIdle(p: Player): boolean {
+    return (p.idle ?? 0) >= ONLINE.idleAfter;
   }
 
   // ---- the game ----
@@ -205,7 +231,7 @@ export class Room {
     d.outfits = SEATS.map((s) => d.players.find((p) => p.seat === s)?.outfit
       ?? { hat: this.any('hat'), scarf: this.any('scarf'), wings: this.any('wings'), plane: this.any('plane'), die: this.any('die') });
     d.table = this.host()?.table ?? null;
-    for (const p of d.players) [p.acts, p.covered] = [0, 0];
+    for (const p of d.players) [p.acts, p.covered, p.idle] = [0, 0, 0];
     d.game = createGame(seats, {}, this.pick(seats));
     d.phase = 'playing';
     d.games++;
@@ -252,7 +278,7 @@ export class Room {
     if (g.phase === 'move' && legalMoves(g, g.die!).length === 1) return { at: d.readyAt + T.onlyMovePause * pace, by: 'only-move' };
     if (!p) return { at: d.readyAt + T.botPause * pace, by: 'bot' };
     const timeout = d.readyAt + ONLINE.turn * pace;
-    if (p.awayAt === null) return { at: timeout, by: 'person' };
+    if (p.awayAt === null) return this.isIdle(p) ? { at: d.readyAt + T.botPause * pace, by: 'bot' } : { at: timeout, by: 'person' };
     return { at: Math.min(timeout, Math.max(d.readyAt, p.awayAt + ONLINE.grace * pace) + T.botPause * pace), by: 'bot' };
   }
 
@@ -299,9 +325,12 @@ export class Room {
     const g = d.game!;
     const p = d.players.find((q) => q.seat === g.turn);
     if (p && due.by !== 'only-move') p.covered++;
+    if (p && due.by === 'person') p.idle = (p.idle ?? 0) + 1;
+    const gaveUp = !!p && due.by === 'person' && this.isIdle(p);
     if (g.phase === 'roll') this.step({ roll: this.die() });
     else if (due.by === 'bot') this.step({ plane: chooseMove(g, d.level, Math.floor(this.io.random() * 2 ** 32))[0] });
     else this.step({ plane: this.pick(legalMoves(g, g.die!)) });
+    if (gaveUp && this.data.phase === 'playing') this.tellRoom();
     return true;
   }
 
@@ -358,7 +387,8 @@ export class Room {
     return {
       code: d.code, open: d.open, startsIn: d.startAt === null || d.spent || d.phase === 'playing' ? null : Math.max(0, d.startAt - this.io.now()), phase: d.phase, bots: d.bots, level: d.level, host: this.host()?.seat ?? null,
       table: (d.phase === 'playing' ? d.table : this.host()?.table) ?? null,
-      players: d.players.map(({ seat, name, outfit, awayAt }) => ({ seat, name, outfit, here: awayAt === null })),
+      left: this.left(),
+      players: d.players.map((p) => ({ seat: p.seat, name: p.name, outfit: p.outfit, here: p.awayAt === null, idle: d.phase === 'playing' && this.isIdle(p) })),
     };
   }
 
