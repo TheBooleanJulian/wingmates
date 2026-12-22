@@ -40,7 +40,7 @@ Opus: implement rules as a pure, deterministic state machine (`engine/`) with se
 
 - **Client:** Three.js (2.5D board scene) + vanilla JS/TS UI overlay, single-page app. Version + short hash on main screen (house rule).
 - **Server:** Cloudflare Workers + Durable Objects (one DO per room = authoritative state, WebSocket). Public queue DO for matchmaking. No Zeabur (sunsets 31 Dec 2026).
-- **Persistence:** DO storage for rooms; D1 or KV for accounts-lite (guest ID + display name, no passwords v1), Buttons balance, cosmetics owned/equipped.
+- **Persistence:** DO storage for rooms; Supabase Postgres (decided 2026-12-23, was D1 or KV) for accounts-lite (guest ID + display name, no passwords v1), Buttons balance, cosmetics owned/equipped.
 - **Bots:** heuristic policy in engine package (launch > capture > jump > advance furthest; difficulty = randomness + lookahead depth).
 - **Deploy:** Cloudflare Pages (client) + Workers (server); itch.io embed build as secondary target.
 

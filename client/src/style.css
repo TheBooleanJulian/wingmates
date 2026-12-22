@@ -44,7 +44,8 @@ legend { padding: 0 0 5px; font-weight: 600; font-size: 13px; color: var(--ink-s
 #paid { margin: 0 0 18px; font-weight: 600; }
 .icon { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; flex: none; } .icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sound[aria-pressed="true"] .cross, .sound[aria-pressed="false"] .waves { display: none; }
-#buy { width: 100%; margin: 0 0 8px; position: sticky; bottom: -12px; z-index: 1; box-shadow: 0 0 0 6px var(--paper); } #shop-note { margin: 0 0 8px; font-size: 14px; font-weight: 500; }
+#buy { width: 100%; margin: 0 0 8px; position: sticky; bottom: -12px; z-index: 1; box-shadow: 0 0 0 6px var(--paper); } #wardrobe #redeem button { width: auto; flex: none; margin: 0; } #redeem { margin-bottom: 8px; } #bonus { text-transform: uppercase; font-size: 16px; } #bonus::placeholder { text-transform: none; }
+#shop-note { margin: 0 0 8px; font-size: 14px; font-weight: 500; }
 .or { margin: 2px 0 0; font-size: 13px; font-weight: 600; color: var(--ink-soft); } #public-room { margin: 0 0 8px; font-weight: 500; }
 #start { width: 100%; margin: 6px 0 10px; position: sticky; bottom: -12px; z-index: 1; box-shadow: 0 0 0 6px var(--paper); }
 #leave, #rejoin, #new-room { width: 100%; margin-bottom: 10px; }
@@ -63,7 +64,7 @@ input:not([type="radio"]) { font: inherit; color: var(--ink); background: var(--
 button:disabled { background: #ddcfb8; border-color: var(--line); color: var(--ink); cursor: default; }
 #link { position: fixed; top: 16px; left: 50%; translate: -50% 0; margin: 0; padding: 14px 24px; z-index: 5; font-weight: 600; }
 #timer { margin: 8px 0 0; font-size: 14px; font-weight: 600; color: var(--ink-soft); }
-details { font-size: 14px; } summary { cursor: pointer; font-weight: 600; padding: 6px 0; } details ul { margin: 4px 0; padding-left: 18px; } details li { margin-bottom: 4px; }
+details { font-size: 14px; } details p { margin: 6px 0; } a { color: inherit; font-weight: 600; } summary { cursor: pointer; font-weight: 600; padding: 6px 0; } details ul { margin: 4px 0; padding-left: 18px; } details li { margin-bottom: 4px; }
 kbd { font: 600 12px/1 ui-monospace, Consolas, monospace; padding: 2px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper-hi); }
 #menu footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-top: 10px; font-size: 12px; color: var(--ink-soft); }
 

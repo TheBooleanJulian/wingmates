@@ -1,6 +1,6 @@
 {
   "name": "wingmates",
-  "version": "0.4.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -25,6 +25,7 @@
     "wrangler": "^4.176.2"
   },
   "dependencies": {
+    "postgres": "^3.4.11",
     "three": "^0.188.0"
   }
 }

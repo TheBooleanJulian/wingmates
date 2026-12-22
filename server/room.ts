@@ -69,7 +69,8 @@ export const newRoom = (code: string, now: number, open: RoomData['open'] = 'pri
 });
 
 const SEATS: Seat[] = [0, 1, 2, 3];
-const RETRY_PAY = 15_000;
+/** Paying failed (the database is away): try again this often, less often once everyone has left, and give up after days. */
+const RETRY_PAY = 15_000, RETRY_EMPTY = 10 * 60_000, KEEP_OWED = 3 * 24 * 3600_000;
 /** Strangers get a name from here, so nobody can write to them through a name. */
 const FIRST = ['Sunny', 'Cosy', 'Merry', 'Sleepy', 'Brave', 'Fluffy', 'Lucky', 'Gentle', 'Jolly', 'Snug', 'Breezy', 'Bouncy'];
 const SECOND = ['Otter', 'Panda', 'Robin', 'Koala', 'Finch', 'Fox', 'Hedgehog', 'Seal', 'Badger', 'Puffin', 'Mole', 'Deer'];
@@ -263,8 +264,8 @@ export class Room {
   /** When tick() next has something to do. Whole milliseconds, rounded up: alarms drop fractions and would fire early. */
   wake(): number | null {
     const d = this.data;
-    const times = d.owed.length ? [Math.max(this.io.now(), d.readyAt) + RETRY_PAY] : []; // paying failed: try again
-    if (d.emptyAt !== null) times.push(d.emptyAt + ONLINE.emptyRoom);
+    const times = d.owed.length ? [Math.max(this.io.now(), d.readyAt) + (d.emptyAt === null ? RETRY_PAY : RETRY_EMPTY)] : [];
+    if (d.emptyAt !== null) times.push(d.owed.length ? Infinity : d.emptyAt + ONLINE.emptyRoom);
     else if (d.phase === 'lobby') {
       for (const p of d.players) if (p.awayAt !== null) times.push(p.awayAt + this.patience());
       if (d.startAt !== null && !d.spent) times.push(d.startAt);
@@ -277,7 +278,7 @@ export class Room {
   /** Does whatever has come due. Returns false once the room should be deleted. */
   tick(): boolean {
     const d = this.data, now = this.io.now();
-    if (d.emptyAt !== null) return now < d.emptyAt + ONLINE.emptyRoom;
+    if (d.emptyAt !== null) return now < d.emptyAt + (d.owed.length ? KEEP_OWED : ONLINE.emptyRoom);
     if (d.phase === 'lobby') {
       const stay = d.players.filter((p) => p.awayAt === null || now < p.awayAt + this.patience());
       if (stay.length < d.players.length) {

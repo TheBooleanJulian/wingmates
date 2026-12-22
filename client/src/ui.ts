@@ -37,6 +37,7 @@ export interface MenuEvents {
   /** Trying something on, or taking it off again. */
   trying(): void;
   buy(item: ItemId): Promise<'ok' | 'owned' | 'poor' | 'unknown' | 'unreachable'>;
+  redeem(code: string): Promise<{ result: 'ok' | 'used' | 'unknown' | 'unreachable'; added: number }>;
   startLocal(): void;
   /** Enter the next public game. */
   queue(): void;
@@ -100,6 +101,7 @@ export class Menu {
     $('#create').onclick = () => on.join(null);
     $('#dress').onclick = () => this.wardrobe(!this.dressing);
     $('#buy').onclick = () => void this.buy();
+    $<HTMLFormElement>('#redeem').onsubmit = (e) => { e.preventDefault(); void this.redeem(); };
     $('#new-room').onclick = () => { this.invited = null; this.note(); this.draw(); };
     $('#leave').onclick = () => on.leave();
     $('#invite').onclick = () => void this.invite();
@@ -155,6 +157,20 @@ export class Menu {
     } else {
       this.shopNote(result === 'poor' ? 'Not enough Buttons for that yet.' : "Can't reach the shop. Nothing was bought or charged.");
     }
+    this.draw();
+  }
+
+  private async redeem(): Promise<void> {
+    const box = $<HTMLInputElement>('#bonus'), b = $<HTMLButtonElement>('#redeem button');
+    if (!box.value.trim() || b.disabled) return;
+    b.disabled = true;
+    const { result, added } = await this.on.redeem(box.value);
+    b.disabled = false;
+    if (result === 'ok') box.value = '';
+    this.shopNote({
+      ok: `+${amount(added)}!`, used: "You've already used that code.", unknown: "That code doesn't work. It may be mistyped, used up or expired.",
+      unreachable: "Couldn't check that code. Wait a minute and try again.",
+    }[result]);
     this.draw();
   }
 

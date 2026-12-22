@@ -1,24 +1,27 @@
-// Cloudflare side: rooms, the public queue and wallets, each a Durable Object.
+// Cloudflare side: rooms and the public queue, each a Durable Object. Wallets are in Postgres, see store.ts.
 //   GET  /api/play             open a private room       (WebSocket)
 //   GET  /api/play?room=CODE   enter an existing room    (WebSocket)
 //   GET  /api/play?queue       enter the next public game (WebSocket)
-//   GET  /api/wallet           your Buttons and items    (these four need "Authorization: Bearer <wallet key>")
+//   GET  /api/wallet           your Buttons and items    (this and the rest need "Authorization: Bearer <wallet key>")
 //   POST /api/buy              { item }
+//   POST /api/redeem           { code }    a bonus code
 //   POST /api/solo/start       a game against bots begins
 //   POST /api/solo/finish      { place }
 import { DurableObject } from 'cloudflare:workers';
 import {
   CODE_ALPHABET, CODE_LENGTH, isWalletKey, parseClient, parseCode, type ErrorCode, type ServerMsg,
 } from '../shared/protocol.ts';
-import { dress, type Paid, type WalletView } from '../shared/shop.ts';
+import { dress } from '../shared/shop.ts';
 import { Room, newRoom, type RoomData, type RoomIO } from './room.ts';
-import { award, buy, newWallet, soloFinish, soloStart, viewOf, type Wallet } from './wallet.ts';
+import { Store, withDb, type OldWallet } from './store.ts';
+import { newWallet } from './wallet.ts';
 
 interface Env {
   ROOMS: DurableObjectNamespace<RoomObject>;
   DOORS: DurableObjectNamespace<DoorObject>;
   QUEUE: DurableObjectNamespace<QueueObject>;
   WALLETS: DurableObjectNamespace<WalletObject>;
+  HYPERDRIVE: Hyperdrive;
   /** Local tests only: below 1 runs rooms faster than real time. */
   PACE?: string;
 }
@@ -27,7 +30,7 @@ interface Env {
 const MAX_SOCKETS = 12;
 const MAX_PER_SECOND = 20;
 /** Per visitor address and minute. */
-const CONNECTIONS = 30, WALLET_CALLS = 60;
+const CONNECTIONS = 30, WALLET_CALLS = 60, CODES = 8;
 
 /** Uniform in [0, 1), from the secure generator: nobody can work out the next roll from the last ones. */
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
@@ -36,6 +39,10 @@ const toHex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padSta
 /** Wallets are filed under a hash of their key, so nothing stored or logged can open one. */
 async function walletId(key: string): Promise<string> {
   return toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))));
+}
+
+function wallets<V>(env: Env, ctx: { waitUntil(p: Promise<unknown>): void }, work: (store: Store) => Promise<V>): Promise<V> {
+  return withDb(env.HYPERDRIVE.connectionString, (p) => ctx.waitUntil(p), (sql) => work(new Store(sql, (id) => env.WALLETS.getByName(id).old())));
 }
 
 async function openRoom(env: Env, open: RoomData['open']): Promise<string | null> {
@@ -108,7 +115,7 @@ export class RoomObject extends DurableObject<Env> {
         // Wearing something this room hasn't seen them own: perhaps they just bought it.
         const p = this.room.data.players.find((q) => q.id === id);
         if (p?.wallet && JSON.stringify(dress(msg.outfit, p.owned)) !== JSON.stringify(msg.outfit)) {
-          owned = (await this.env.WALLETS.getByName(p.wallet).view()).owned;
+          owned = await this.ownedBy(p.wallet) ?? p.owned;
           if (this.changes.get(id) !== change) return;
         }
       }
@@ -173,7 +180,7 @@ export class RoomObject extends DurableObject<Env> {
     if (!this.room?.data.owed.length) return;
     for (const o of [...this.room.data.owed]) {
       try {
-        const paid = await this.env.WALLETS.getByName(o.wallet).award(o.receipt, o.place, o.againstPeople);
+        const paid = await wallets(this.env, this.ctx, (s) => s.award(o.wallet, o.receipt, o.place, o.againstPeople));
         if (!this.room) return;
         this.room.data.owed = this.room.data.owed.filter((q) => q.wallet !== o.wallet || q.receipt !== o.receipt);
         if (paid) this.send(o.player, { t: 'paid', paid });
@@ -186,7 +193,17 @@ export class RoomObject extends DurableObject<Env> {
 
   private async walletOf(key: string): Promise<{ id: string; owned: string[] }> {
     const id = await walletId(key);
-    return { id, owned: (await this.env.WALLETS.getByName(id).view()).owned };
+    return { id, owned: await this.ownedBy(id) ?? [] };
+  }
+
+  /** Null if the database can't be reached: people can still play, in plain clothes, and are paid later. */
+  private async ownedBy(id: string): Promise<string[] | null> {
+    try {
+      return (await wallets(this.env, this.ctx, (s) => s.view(id))).owned;
+    } catch (e) {
+      console.error('Looking up a wallet failed', e);
+      return null;
+    }
   }
 
   private async save(): Promise<void> {
@@ -230,21 +247,12 @@ export class QueueObject extends DurableObject<Env> {
   }
 }
 
-/** One per player. Nothing is stored until there's something to keep. */
+/** Where wallets lived before Postgres. Only read, to move each one over the first time it's used. */
 export class WalletObject extends DurableObject<Env> {
-  private async use<V>(fn: (w: Wallet, now: number) => V, save = true): Promise<V> {
-    // Storage reads and writes hold back other calls, so two purchases can't spend the same Buttons.
-    const w = { ...newWallet(), ...await this.ctx.storage.get<Wallet>('wallet') };
-    const result = fn(w, Date.now());
-    if (save) await this.ctx.storage.put('wallet', w);
-    return result;
+  async old(): Promise<OldWallet | null> {
+    const w = await this.ctx.storage.get<OldWallet>('wallet');
+    return w && (w.buttons || w.owned.length || w.winDay >= 0) ? { ...newWallet(), ...w } : null;
   }
-
-  view(): Promise<WalletView> { return this.use(viewOf, false); }
-  award(receipt: string, place: number, againstPeople: boolean): Promise<Paid | null> { return this.use((w, now) => award(w, receipt, place, againstPeople, now)); }
-  buy(item: string) { return this.use((w, now) => ({ result: buy(w, item), wallet: viewOf(w, now) })); }
-  soloStart(): Promise<void> { return this.use(soloStart); }
-  soloFinish(place: number) { return this.use((w, now) => soloFinish(w, place, now)); }
 }
 
 /**
@@ -274,30 +282,40 @@ async function play(request: Request, env: Env, url: URL, ip: string): Promise<R
   return code ? env.ROOMS.getByName(code).fetch(request) : say('No free room, try again', 503);
 }
 
-async function wallet(request: Request, env: Env, path: string, ip: string): Promise<Response> {
+async function wallet(request: Request, env: Env, ctx: ExecutionContext, path: string, ip: string): Promise<Response> {
   const key = request.headers.get('Authorization')?.replace(/^Bearer /, '');
   if (!isWalletKey(key)) return say('No wallet key', 401);
   if (!(await env.DOORS.getByName(`wallet ${ip}`).knock(WALLET_CALLS))) return say('Too many requests, wait a minute', 429);
-  const w = env.WALLETS.getByName(await walletId(key));
-  if (path === '/api/wallet') return request.method === 'GET' ? Response.json(await w.view(), { headers: { 'Cache-Control': 'no-store' } }) : say('Use GET', 405);
+  const id = await walletId(key), use = <V>(work: (s: Store) => Promise<V>) => wallets(env, ctx, work);
+  if (path === '/api/wallet') return request.method === 'GET' ? Response.json(await use((s) => s.view(id)), { headers: { 'Cache-Control': 'no-store' } }) : say('Use GET', 405);
   if (request.method !== 'POST') return say('Use POST', 405);
   if (path === '/api/solo/start') {
-    await w.soloStart();
+    await use((s) => s.soloStart(id));
     return new Response(null, { status: 204 });
   }
   const text = await request.text();
-  let body = null as { item?: unknown; place?: unknown } | null;
+  let body = null as { item?: unknown; place?: unknown; code?: unknown } | null;
   try { if (text.length < 200) body = JSON.parse(text) as typeof body; } catch { /* handled below */ }
-  if (path === '/api/buy' && typeof body?.item === 'string') return Response.json(await w.buy(body.item));
-  if (path === '/api/solo/finish' && [1, 2, 3, 4].includes(body?.place as number)) return Response.json({ result: await w.soloFinish(body!.place as number) });
+  if (path === '/api/buy' && typeof body?.item === 'string') return Response.json(await use((s) => s.buy(id, body!.item as string)));
+  if (path === '/api/redeem' && typeof body?.code === 'string') {
+    if (!(await env.DOORS.getByName(`code ${ip}`).knock(CODES))) return say('Too many codes, wait a minute', 429);
+    const code = body.code.toUpperCase().replace(/\s/g, '');
+    return Response.json(/^[A-Z0-9-]{6,32}$/.test(code) ? await use((s) => s.redeem(id, code)) : { result: 'unknown' });
+  }
+  if (path === '/api/solo/finish' && [1, 2, 3, 4].includes(body?.place as number)) return Response.json({ result: await use((s) => s.soloFinish(id, body!.place as number)) });
   return say('Not understood', 400);
 }
 
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     const url = new URL(request.url), ip = request.headers.get('CF-Connecting-IP') ?? 'local';
     if (url.pathname === '/api/play') return play(request, env, url, ip);
-    if (['/api/wallet', '/api/buy', '/api/solo/start', '/api/solo/finish'].includes(url.pathname)) return wallet(request, env, url.pathname, ip);
+    if (['/api/wallet', '/api/buy', '/api/redeem', '/api/solo/start', '/api/solo/finish'].includes(url.pathname)) {
+      return wallet(request, env, ctx, url.pathname, ip).catch((e: unknown) => {
+        console.error('Wallet call failed', e);
+        return say('The shop is closed for a moment', 503);
+      });
+    }
     return say('Not found', 404);
   },
 } satisfies ExportedHandler<Env>;

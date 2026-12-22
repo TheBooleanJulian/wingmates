@@ -25,16 +25,23 @@
 - [x] Sound (moved up from stretch by Julian, 2026-12-22): dice, hops, propeller flights, bonks, landings home and the win, with a mute button that is remembered. The GDD wants it soft (dice, felt thuds, pops) and muted by default on the web
 
 - [x] Strangers get made-up names in public games; free text stays for private rooms
-- [ ] Balances live in the game's own Worker (one Durable Object each). The GDD said D1 or KV, the workspace standard is Supabase. Keep?
+- [x] Balances move to Supabase (decided 2026-12-23)
 - [ ] A wallet belongs to one browser: clearing its data loses the Buttons, and Safari may do that after 7 days without a visit. Add a recovery code?
 - [ ] Listen to the sounds on real speakers and a phone (`client/src/sound.ts`); they were only checked by machine
 - [ ] Prices and pay right? The cheapest item is 150; a public win pays 100, plus 100 once a day (`shared/shop.ts`)
 - [ ] Is 20 seconds the right wait for a public game? (`shared/timing.ts`)
 - [ ] Santa hat and graduation cap were free in M2 and M3, and now cost 300 and 400
 
+## M5: release on the web (decided 2026-12-23)
+
+- [x] Apply `db/20261223090000_wingmates.sql` and provision the role and Hyperdrive (branch `feature/wingmates-schema` in thebooleanjulian-db)
+- [x] Deploy, then run the live checks
+- [ ] After a month or so, remove `WalletObject`: it only moves wallets from before Supabase
+- [ ] itch.io is not planned for now
+
 ## Later
 
-- [ ] First release target: web, itch.io or family only (GDD 8.4)
+- [x] First release target: web (GDD 8.4)
 - [ ] Persistence for M4: the GDD says D1 or KV; the workspace standard is the shared Supabase project
 - [ ] Check that "Wingmates" is free to use as a game title before a public release
 - [ ] Create `main` on GitHub: pushes to it are blocked by the workspace hook, so `dev` is the default branch for now

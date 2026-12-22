@@ -5,7 +5,7 @@ Idea by M7Cat. Spec: [docs/GDD.md](docs/GDD.md). Rulings the spec left open: [do
 
 **Play:** https://wingmates.thebooleanjulian.dev
 
-**Status:** M4, with public games, Buttons, a wardrobe and sound. Polish and release are next (M5). Open items: [pending.md](pending.md).
+**Status:** M5, released on the web. Release checks: [docs/release.md](docs/release.md). Open items: [pending.md](pending.md).
 
 ## Screenshots
 
@@ -31,7 +31,8 @@ Idea by M7Cat. Spec: [docs/GDD.md](docs/GDD.md). Rulings the spec left open: [do
 
 ```
 client/   the game: Three.js scene, plush fur, camera, menus, connection
-server/   room logic (room.ts), wallets (wallet.ts) and their Cloudflare wrapper (index.ts)
+server/   room logic (room.ts), wallet rules (wallet.ts), their storage (store.ts) and the Cloudflare wrapper (index.ts)
+db/       the database schema, applied through the shared thebooleanjulian-db repo
 shared/   messages, checksum, timings, and the shop's catalogue and pay (shop.ts)
 engine/   rules, seeded dice, bots, board layout. Pure TypeScript, no imports from outside the folder
 tests/    node --test suites
@@ -53,7 +54,9 @@ Needs Node 22+.
 | `node tools/public-test.mjs URL SPEED` | two headless browsers meet in public games, earn Buttons, buy a hat and see each other wear it |
 | `node tools/online-attack.mjs URL` | tries to cheat, impersonate, flood, guess room codes and get things for free |
 | `node tools/fit-test.mjs URL` | checks that every message, button and the board fit at six screen sizes |
-| `npm test` | all tests |
+| `node tools/db-local.mjs` | a local Postgres for the server and tests (set `PG_BIN`; `stop` ends it) |
+| `node tools/outage-test.mjs` | stops the local database during a game and checks the player is still paid |
+| `npm test` | all tests; set `TEST_DATABASE_URL` to include the database ones |
 | `npm run coverage` | tests plus coverage; fails under 95% branches |
 | `npm run sim -- 39` | one bot game, logged move by move |
 | `npm run sim -- stats 600` | bot win rates and game length |
@@ -73,11 +76,13 @@ The game has its own felt-and-paper look rather than the Unified UI (it's a `the
 checksum; browsers replay the step with the same rules engine and ask for a fresh copy if the checksum differs. A player is known
 only by a random token kept in their browser: no accounts, and rooms are deleted 30 minutes after the last person leaves.
 
-**Buttons.** Each wallet is its own Durable Object, filed under a hash of a random key kept in the player's browser, so clearing the
-browser's data loses it. Rooms pay wallets directly when a game ends: once per game, and only players who took at least half of their own turns.
+**Buttons.** Wallets are in Postgres (Supabase, schema `wingmates`), filed under a hash of a random key kept in the player's browser, so clearing
+the browser's data loses access. If the database is away, games go on and rooms pay for up to 3 days once it's back.
+To hand out Buttons, add a row to `wingmates.codes` with a number of `buttons`; the code is made up for you and works once unless you raise `max_uses`.
+Players type it in under Dress up. Rooms pay wallets directly when a game ends: once per game, and only players who took at least half of their own turns.
 Games against bots run in the browser, so their result can't be checked; those pay half, at most 10 times a day, and only after 2 minutes.
 
-Dependencies: Three.js for rendering; Vite, TypeScript and Wrangler for development. Characters, planes and board are original,
+Dependencies: Three.js for rendering and `postgres` to reach the database; Vite, TypeScript and Wrangler for development. Characters, planes and board are original,
 built in code with AI assistance (Claude).
 
 <!-- tbj:license:start · managed by tbj-brand — edits inside are overwritten -->
