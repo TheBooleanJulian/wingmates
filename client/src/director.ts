@@ -24,6 +24,8 @@ export interface Table {
   decide(state: GameState): Promise<Decision>;
   /** `ms` is how long the animation it goes with takes. */
   sound(name: Sound, ms?: number): void;
+  /** Everything a step did, before it's shown. */
+  did(events: readonly GameEvent[]): void;
 }
 
 interface Pose { at: THREE.Vector3; yaw: number; scale: number }
@@ -75,6 +77,7 @@ export class Director {
       } else {
         const result = 'roll' in d ? applyRoll(this.state, d.roll) : applyMove(this.state, d.plane);
         this.state = result.state;
+        this.table.did(result.events);
         this.movingSince = performance.now();
         await this.play(result.events);
         this.movingSince = null;

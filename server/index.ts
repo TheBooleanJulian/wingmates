@@ -2,15 +2,17 @@
 //   GET  /api/play             open a private room       (WebSocket)
 //   GET  /api/play?room=CODE   enter an existing room    (WebSocket)
 //   GET  /api/play?queue       enter the next public game (WebSocket)
+//   GET  /api/rooms            the open rooms
 //   GET  /api/wallet           your Buttons and items    (this and the rest need "Authorization: Bearer <wallet key>")
 //   POST /api/buy              { item }
 //   POST /api/redeem           { code }    a bonus code
 //   POST /api/solo/start       a game against bots begins
-//   POST /api/solo/finish      { place }
+//   POST /api/solo/finish      { place, tally }
 import { DurableObject } from 'cloudflare:workers';
 import {
-  CODE_ALPHABET, CODE_LENGTH, isWalletKey, parseClient, parseCode, type ErrorCode, type ServerMsg,
+  CODE_ALPHABET, CODE_LENGTH, isWalletKey, parseClient, parseCode, type ErrorCode, type OpenRoom, type ServerMsg,
 } from '../shared/protocol.ts';
+import { cleanTally } from '../shared/goals.ts';
 import { dress, owns } from '../shared/shop.ts';
 import { Room, newRoom, type RoomData, type RoomIO } from './room.ts';
 import { Store, withDb, type OldWallet } from './store.ts';
@@ -30,7 +32,7 @@ interface Env {
 const MAX_SOCKETS = 12;
 const MAX_PER_SECOND = 20;
 /** Per visitor address and minute. */
-const CONNECTIONS = 30, WALLET_CALLS = 60, CODES = 8;
+const CONNECTIONS = 30, WALLET_CALLS = 60, CODES = 8, LISTS = 30;
 
 /** Uniform in [0, 1), from the secure generator: nobody can work out the next roll from the last ones. */
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
@@ -59,9 +61,12 @@ export class RoomObject extends DurableObject<Env> {
   /** Latest change of clothes per player, so a slow wallet lookup can't bring back an older one. */
   private readonly changes = new Map<number, number>();
   private readonly io: RoomIO;
+  /** One stub, so updates arrive in the order they were sent. */
+  private readonly list: DurableObjectStub<QueueObject>;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    this.list = env.QUEUE.getByName('rooms');
     this.io = {
       now: Date.now, random, token: () => toHex(crypto.getRandomValues(new Uint8Array(16))),
       pace: Number(env.PACE) || 1, send: (id, msg) => this.send(id, msg),
@@ -180,7 +185,7 @@ export class RoomObject extends DurableObject<Env> {
     if (!this.room?.data.owed.length) return;
     for (const o of [...this.room.data.owed]) {
       try {
-        const paid = await wallets(this.env, this.ctx, (s) => s.award(o.wallet, o.receipt, o.place, o.againstPeople));
+        const paid = await wallets(this.env, this.ctx, (s) => s.award(o.wallet, o.receipt, o.place, o.againstPeople, o.tally));
         if (!this.room) return;
         this.room.data.owed = this.room.data.owed.filter((q) => q.wallet !== o.wallet || q.receipt !== o.receipt);
         if (paid) this.send(o.player, { t: 'paid', paid });
@@ -208,7 +213,14 @@ export class RoomObject extends DurableObject<Env> {
 
   private async save(): Promise<void> {
     if (!this.room) return;
-    const wake = this.room.wake();
+    const wake = this.room.wake(), advert = this.room.advert(), text = JSON.stringify(advert), { data } = this.room;
+    if (text !== data.advert) {
+      data.advert = text;
+      this.ctx.waitUntil(this.list.list(data.code, advert).catch((e: unknown) => {
+        console.error('Updating the list of open rooms failed; the next change tries again', e);
+        data.advert = '';
+      }));
+    }
     await Promise.all([
       this.ctx.storage.put('room', this.room.data),
       wake === null ? this.ctx.storage.deleteAlarm() : this.ctx.storage.setAlarm(wake),
@@ -227,7 +239,11 @@ export class RoomObject extends DurableObject<Env> {
   }
 }
 
-/** There is one: it remembers which public room is filling up. The room does the waiting and starting. */
+type Listed = Omit<OpenRoom, 'code'> & { at: number };
+/** Rooms take themselves off the list; this is for one that somehow didn't. */
+const LIST_FOR = 6 * 3600_000, LIST_MOST = 200, LIST_SHOWN = 20;
+
+/** There are two: `main` remembers which public room is filling up (the room does the waiting and starting), `rooms` keeps the list of open rooms. */
 export class QueueObject extends DurableObject<Env> {
   private turn: Promise<unknown> = Promise.resolve();
 
@@ -244,6 +260,22 @@ export class QueueObject extends DurableObject<Env> {
     const code = await openRoom(this.env, 'public');
     if (code) await this.ctx.storage.put('filling', code);
     return code;
+  }
+
+  async list(code: string, room: Omit<OpenRoom, 'code'> | null): Promise<void> {
+    const all = await this.listed();
+    if (room) all.set(code, { ...room, at: all.get(code)?.at ?? Date.now() }); else all.delete(code);
+    await this.ctx.storage.put('rooms', [...all].slice(-LIST_MOST));
+  }
+
+  /** The fullest rooms first, then the newest. */
+  async rooms(): Promise<OpenRoom[]> {
+    return [...await this.listed()].sort(([, a], [, b]) => b.players - a.players || b.at - a.at).slice(0, LIST_SHOWN)
+      .map(([code, { host, players, bots, level }]) => ({ code, host, players, bots, level }));
+  }
+
+  private async listed(): Promise<Map<string, Listed>> {
+    return new Map((await this.ctx.storage.get<[string, Listed][]>('rooms') ?? []).filter(([, r]) => Date.now() - r.at < LIST_FOR));
   }
 }
 
@@ -282,6 +314,11 @@ async function play(request: Request, env: Env, url: URL, ip: string): Promise<R
   return code ? env.ROOMS.getByName(code).fetch(request) : say('No free room, try again', 503);
 }
 
+async function openRooms(env: Env, ip: string): Promise<Response> {
+  if (!(await env.DOORS.getByName(`rooms ${ip}`).knock(LISTS))) return say('Too many requests, wait a minute', 429);
+  return Response.json(await env.QUEUE.getByName('rooms').rooms(), { headers: { 'Cache-Control': 'no-store' } });
+}
+
 async function wallet(request: Request, env: Env, ctx: ExecutionContext, path: string, ip: string): Promise<Response> {
   const key = request.headers.get('Authorization')?.replace(/^Bearer /, '');
   if (!isWalletKey(key)) return say('No wallet key', 401);
@@ -294,15 +331,15 @@ async function wallet(request: Request, env: Env, ctx: ExecutionContext, path: s
     return new Response(null, { status: 204 });
   }
   const text = await request.text();
-  let body = null as { item?: unknown; place?: unknown; code?: unknown } | null;
-  try { if (text.length < 200) body = JSON.parse(text) as typeof body; } catch { /* handled below */ }
+  let body = null as { item?: unknown; place?: unknown; code?: unknown; tally?: unknown } | null;
+  try { if (text.length < 300) body = JSON.parse(text) as typeof body; } catch { /* handled below */ }
   if (path === '/api/buy' && typeof body?.item === 'string') return Response.json(await use((s) => s.buy(id, body!.item as string)));
   if (path === '/api/redeem' && typeof body?.code === 'string') {
     if (!(await env.DOORS.getByName(`code ${ip}`).knock(CODES))) return say('Too many codes, wait a minute', 429);
     const code = body.code.toUpperCase().replace(/\s/g, '');
     return Response.json(/^[A-Z0-9-]{6,32}$/.test(code) ? await use((s) => s.redeem(id, code)) : { result: 'unknown' });
   }
-  if (path === '/api/solo/finish' && [1, 2, 3, 4].includes(body?.place as number)) return Response.json({ result: await use((s) => s.soloFinish(id, body!.place as number)) });
+  if (path === '/api/solo/finish' && [1, 2, 3, 4].includes(body?.place as number)) return Response.json({ result: await use((s) => s.soloFinish(id, body!.place as number, cleanTally(body!.tally))) });
   return say('Not understood', 400);
 }
 
@@ -310,6 +347,7 @@ export default {
   async fetch(request, env, ctx): Promise<Response> {
     const url = new URL(request.url), ip = request.headers.get('CF-Connecting-IP') ?? 'local';
     if (url.pathname === '/api/play') return play(request, env, url, ip);
+    if (url.pathname === '/api/rooms') return request.method === 'GET' ? openRooms(env, ip) : say('Use GET', 405);
     if (['/api/wallet', '/api/buy', '/api/redeem', '/api/solo/start', '/api/solo/finish'].includes(url.pathname)) {
       return wallet(request, env, ctx, url.pathname, ip).catch((e: unknown) => {
         console.error('Wallet call failed', e);

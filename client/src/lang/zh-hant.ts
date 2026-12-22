@@ -5,18 +5,19 @@ const who = (w: Who) => (w.you ? '你' : w.name);
 export const zhHant: Words = {
   own: '繁體中文', tag: 'zh-Hant', numbers: 'zh-Hant',
   page: {
+    quests: '今日任務', badges: '成就', listed: '開放房間：任何人都可以從列表加入，大家都會使用系統取的名字。', anyone: '和任何人一起玩', anyoneAbout: '按「尋找對局」，20 秒內自動配對；也可以選一個開放的房間。', whoJoins: '誰可以加入', leaveLocal: '這一局不會儲存，下次要重新開始。',
     save: '儲存進度', saveAbout: '你的鈕扣和物品儲存在這個瀏覽器裡。請把存檔碼放在安全的地方，以後可以用它找回，或在其他裝置上使用。拿到存檔碼的人也能使用它們。', showCode: '複製我的存檔碼', saveCode: '存檔碼', restore: '讀取', idle: '電腦正在替你玩。', backIn: '我回來了', swapTitle: '換成那個存檔？', swapText: '這個瀏覽器裡的鈕扣和物品會留在原來的存檔裡，只有用它自己的存檔碼才能找回，請先複製。', swapNo: '先不換', swapYes: '換',
     loading: '正在佈置桌面…', lede: '毛絨玩具飛行棋。', language: '語言', wardrobe: '衣櫥', kind: '物品種類', bonus: '獎勵碼', useCode: '使用', against: '對手',
     roomCode: '房間號碼', invite: '複製邀請連結', friends: '和朋友一起玩', yourName: '你的名字', guest: '玩家', join: '加入', create: '建立房間', newRoom: '不進這個房間',
     playAs: '選擇角色', bots: '電腦玩家', opponents: '對手人數', skill: '電腦程度', leaveRoom: '離開房間',
     howTo: '玩法',
     rules: '<li>擲到 6 才能起飛。每次擲到 6 可以再擲一次，但連續三個 6 會失去這一回合。</li><li>停在自己顏色的格子上，會跳到下一個同色格。停在自己顏色的飛機格上，可以走飛行捷徑。</li><li>停在別人的玩具上，就把它們撞回機庫。</li><li>四架飛機全部到達中心就算完成。點數要剛好，多了會退回來。</li>',
-    earning: '每玩完一局都能得到鈕扣：按名次是 100、60、40 或 25 個，只和電腦玩則減半，每天第一次獲勝再加 100 個。鈕扣可以換衣飾、飛機、骰子和桌面。',
+    earning: '每玩完一局都能得到鈕扣：按名次是 100、60、40 或 25 個，只和電腦玩則減半，每天第一次獲勝再加 100 個。每日任務和成就還有額外獎勵。鈕扣可以換衣飾、飛機、骰子和桌面。',
     keys: '按鍵：<kbd>空白鍵</kbd>擲骰子，<kbd>1</kbd> 到 <kbd>4</kbd> 選飛機。點一下桌面可以加快這一步。',
     credits: '製作與隱私',
     madeBy: '創意：M7Cat。製作：TheBooleanJulian。規則為傳統飛行棋。',
     ai: '本遊戲使用 AI 製作：角色、棋盤、3D 模型、聲音、音樂、程式碼和中文翻譯由 AI 模型 Claude 完成，並由真人指導和檢查。',
-    privacy: '沒有帳號、廣告或追蹤。瀏覽器會儲存你的設定和一把打開你鈕扣的隨機鑰匙；清除瀏覽器資料後，鈕扣就找不回來了，除非你留有存檔碼。連線時，其他玩家會看到你的角色、名字和表情。',
+    privacy: '沒有帳號、廣告或追蹤。瀏覽器會儲存你的設定和一把打開你鈕扣的隨機鑰匙；清除瀏覽器資料後，鈕扣就找不回來了，除非你留有存檔碼。伺服器只按這把鑰匙儲存你的鈕扣、物品和任務進度，不會記下你的名字。連線時，其他玩家會看到你的角色、名字和表情。',
     source: '<a href="https://github.com/TheBooleanJulian/wingmates" target="_blank" rel="noopener">原始碼</a>（AGPLv3），使用 <a href="https://threejs.org" target="_blank" rel="noopener">Three.js</a>（MIT）。',
     idea: '創意：M7Cat', menu: '選單', link: '正在重新連線…', leaveTitle: '離開這一局？', leaveText: '電腦會接手你的飛機，離開後就不能再回到這一局了。', stay: '繼續玩', go: '離開',
   },
@@ -33,6 +34,16 @@ export const zhHant: Words = {
   startsIn: (s, bots) => `${s ? `${s} 秒後開始` : '馬上開始'}${bots ? '，空位由電腦補上。' : '。'}`,
   connecting: '正在連線…', badCode: '房間號碼由 6 個字母和數字組成，例如 K7MPX4。', copyInvite: '複製邀請連結', copied: '連結已複製',
   copyFailed: '無法複製連結，請直接把房間號碼告訴朋友。', invitation: '來和我一起玩 Wingmates 飛行棋',
+  join: '加入', joinHost: (host) => `加入${host}的房間`, noRooms: '現在沒有開放的房間。你可以建立一個，再開放給所有人。', roomsOffline: '無法讀取房間列表。',
+  roomInfo: (people, bots, level) => `${people}/4 人${bots ? `，${bots} 個${level}電腦` : ''}`, roomClosed: '只限朋友', roomOpen: '任何人',
+  goals: {
+    games: (n) => `玩完 ${n} 局`, wins: (n) => `贏 ${n} 局`, podiums: () => '得到第一或第二名', online: (n) => `玩完 ${n} 局連線遊戲`, launches: (n) => `讓 ${n} 架飛機起飛`, bonks: (n) => `撞回 ${n} 個玩具`,
+    flights: (n) => `走 ${n} 次飛行捷徑`, jumps: (n) => `跳格 ${n} 次`, homes: (n) => `讓 ${n} 架飛機到家`, clean: () => '沒被撞過就獲勝', triples: () => '一局裡撞回 3 個玩具',
+  },
+  badges: {
+    takeoff: '第一次起飛', winner: '第一次獲勝', ace: '王牌飛行員', regular: '常客', flyer: '飛行常客', company: '好夥伴', bumper: '碰碰飛機', menace: '空中小霸王', triple: '三連撞', navigator: '領航員', homing: '歸巢玩具', spotless: '毫髮無傷',
+  },
+  goalDone: '完成', questDone: (goal, pay) => `任務完成：${goal}。+${pay}`, badgeDone: (name, pay) => `獲得成就：${name}！+${pay}`,
   finished: '那一局已經結束了。', goBack: (code) => `回到房間 ${code}`,
   lost: {
     'not-found': '找不到這個房間。請檢查房間號碼，或建立新房間。',

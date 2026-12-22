@@ -39,7 +39,7 @@ Opus: implement rules as a pure, deterministic state machine (`engine/`) with se
 ## 3. Tech stack (match house pattern)
 
 - **Client:** Three.js (2.5D board scene) + vanilla JS/TS UI overlay, single-page app. Version + short hash on main screen (house rule).
-- **Server:** Cloudflare Workers + Durable Objects (one DO per room = authoritative state, WebSocket). Public queue DO for matchmaking. No Zeabur (sunsets 31 Dec 2026).
+- **Server:** Cloudflare Workers + Durable Objects (one DO per room = authoritative state, WebSocket). Public queue DO for matchmaking, and another for the list of rooms their hosts opened to anyone (2026-12-23). No Zeabur (sunsets 31 Dec 2026).
 - **Persistence:** DO storage for rooms; Supabase Postgres (decided 2026-12-23, was D1 or KV) for accounts-lite (guest ID + display name, no passwords v1), Buttons balance, cosmetics owned/equipped.
 - **Bots:** heuristic policy in engine package (launch > capture > jump > advance furthest; difficulty = randomness + lookahead depth).
 - **Deploy:** Cloudflare Pages (client) + Workers (server); itch.io embed build as secondary target.
@@ -48,7 +48,7 @@ Opus: implement rules as a pure, deterministic state machine (`engine/`) with se
 
 - **Board:** photorealistic printed board on a wooden table, soft window light, slight depth of field at edges. Board texture generated/painted at 2048², standard layout, muted premium palette (not primary-school saturated).
 - **Plushies:** 4 characters × 4 planes = each player's planes are mini plush of their character riding tiny felt planes, or character-as-plane with propeller hat (pick in M1 stills). Photoreal plush: PBR felt/fur shader, stitched seams, button eyes. Model in Blender or source CC0 plush base and re-skin; originals per §0 before public.
-- **Camera:** fixed 2.5D — perspective ~35° tilt, gentle idle sway off by default, event dolly (capture, launch, win) with ease; no free orbit in v1 (stretch: drag to peek).
+- **Camera:** fixed 2.5D — perspective ~35° tilt, gentle idle sway in the menu only (2026-12-23; none in game or with reduced motion), event dolly (capture, launch, win) with ease; no free orbit in v1 (stretch: drag to peek).
 - **Animation:** hop-along-cells movement with squash-and-stretch, dice tumble (3D die on table), capture = bonk + spin back to hangar, win = confetti + plush bounce. All ≤1.2s, skippable by tap.
 - **Audio (stretch):** soft dice, felt thuds, UI pops. Mute default on web.
 
@@ -56,6 +56,7 @@ Opus: implement rules as a pure, deterministic state machine (`engine/`) with se
 
 - Earn: win 100 Buttons, 2nd 60, 3rd 40, 4th 25; daily first win +100; vs bots at 50% rate.
 - Shop: hats (propeller cap, santa, graduation…), outfits, scarves, plane skins, dice skins, board/table themes. Prices 150–1,500. Rotating weekly featured set (client-side schedule v1).
+- Quests and achievements (added 2026-12-23, asked for by Julian): three daily quests at 40 to 50 Buttons, twelve achievements at 50 to 400, paid automatically at the end of a game (`shared/goals.ts`).
 - Equip per character; visible to all players in room. No trading, no real-money purchases in v1 (revisit only with Julian's explicit call).
 
 ## 6. Milestones (proof-gated)

@@ -41,20 +41,34 @@
     <form id="redeem" class="row"><input id="bonus" aria-label="Bonus code" data-t-label="bonus" placeholder="Bonus code" data-t-placeholder="bonus" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false"><button data-t="useCode">Use code</button></form>
   </section>
   <div id="setup">
+  <details id="goals" hidden>
+    <summary><span data-t="quests">Today's quests</span> <b id="goals-now"></b></summary>
+    <ul id="quests" class="goals"></ul>
+    <h2><span data-t="badges">Achievements</span> <b id="badges-now"></b></h2>
+    <ul id="badges" class="goals"></ul>
+  </details>
   <fieldset id="pick-mode"><legend class="unseen" data-t="against">Play against</legend><div class="options two"></div></fieldset>
   <section id="room" hidden>
     <div class="row" id="private-room"><output id="room-code" aria-label="Room code" data-t-label="roomCode"></output><button id="invite" data-t="invite">Copy invite link</button></div>
     <p id="public-room" role="status"></p>
     <ul id="people"></ul>
+    <p id="listed" data-t="listed" hidden>Open room: anyone can join from the list, and everyone goes by a made-up name.</p>
   </section>
   <section id="online" hidden>
-    <p class="or" data-t="friends">Play with friends</p>
+    <div id="open-rooms">
+      <p class="or" data-t="anyone">Play with anyone</p>
+      <p class="hint" data-t="anyoneAbout">Press Find a game to be matched within 20 seconds, or pick an open room.</p>
+      <ul id="rooms"></ul>
+      <p id="no-rooms" class="hint" hidden></p>
+    </div>
+    <p id="friends" class="or" data-t="friends">Play with friends</p>
     <label class="field"><span data-t="yourName">Your name</span> <input id="name" data-t-placeholder="guest" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="Guest"></label>
     <form id="join" class="row"><input id="code" aria-label="Room code" data-t-label="roomCode" placeholder="Room code" data-t-placeholder="roomCode" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"><button data-t="join">Join</button></form>
     <button id="create" data-t="create">Create a room</button>
     <button id="new-room" data-t="newRoom" hidden>Not this room</button>
   </section>
   <fieldset id="pick-seat"><legend data-t="playAs">Play as</legend><div class="options four"></div></fieldset>
+  <fieldset id="pick-open"><legend data-t="whoJoins">Who can join</legend><div class="options two"></div></fieldset>
   <fieldset id="pick-bots"><legend data-t="bots">Bots</legend><div class="options four"></div></fieldset>
   <fieldset id="pick-opponents"><legend data-t="opponents">Opponents</legend><div class="options three"></div></fieldset>
   <fieldset id="pick-level"><legend data-t="skill">Bot skill</legend><div class="options three"></div></fieldset>
@@ -70,7 +84,7 @@
       <li>Land on other toys to bonk them back to their hangar.</li>
       <li>Bring all four planes to the centre. You need the exact number, or you bounce back.</li>
     </ul>
-    <p data-t="earning">Every finished game earns Buttons: 100, 60, 40 or 25 by place, half that against bots only, and 100 extra for your first win of the day. Spend them on clothes, planes, dice and tables.</p>
+    <p data-t="earning">Every finished game earns Buttons: 100, 60, 40 or 25 by place, half that against bots only, and 100 extra for your first win of the day. Daily quests and achievements pay extra. Spend them on clothes, planes, dice and tables.</p>
     <p data-t="keys">Keys: <kbd>Space</kbd> rolls, <kbd>1</kbd> to <kbd>4</kbd> pick a plane. Click or tap the table to hurry a move along.</p>
   </details>
   <details id="save">
@@ -85,7 +99,7 @@
     <summary data-t="credits">Credits and privacy</summary>
     <p data-t="madeBy">Idea by M7Cat. Built by TheBooleanJulian. The rules are the traditional Aeroplane Chess (飞行棋).</p>
     <p data-t="ai">Made with AI: the characters, board, 3D models, sounds, music, code and Chinese translation were made with Claude, an AI model, directed and checked by people.</p>
-    <p data-t="privacy">No account, ads or tracking. Your browser keeps your settings and a random key to your Buttons; clear its data and they're gone, unless you kept your save code. Online, other players see your character, name and emotes.</p>
+    <p data-t="privacy">No account, ads or tracking. Your browser keeps your settings and a random key to your Buttons; clear its data and they're gone, unless you kept your save code. The server keeps your Buttons, items and quest progress under that key, without your name. Online, other players see your character, name and emotes.</p>
     <p data-t="source"><a href="https://github.com/TheBooleanJulian/wingmates" target="_blank" rel="noopener">Source code</a> (AGPLv3), using <a href="https://threejs.org" target="_blank" rel="noopener">Three.js</a> (MIT).</p>
   </details>
   </div>
@@ -115,13 +129,15 @@
 </dialog>
 <dialog id="confirm" class="patch">
   <h2 data-t="leaveTitle">Leave this game?</h2>
-  <p data-t="leaveText">A bot takes over your planes, and you can't come back to this game.</p>
+  <p id="leave-online" data-t="leaveText">A bot takes over your planes, and you can't come back to this game.</p>
+  <p id="leave-local" data-t="leaveLocal">This game isn't saved. Next time you start a new one.</p>
   <div class="row"><button id="stay" class="primary" data-t="stay">Keep playing</button><button id="go" data-t="go">Leave</button></div>
 </dialog>
 <dialog id="results" class="patch">
   <h2></h2>
   <ol></ol>
   <p id="paid" class="buttons" role="status" hidden></p>
+  <ul id="news" hidden></ul>
   <div class="row"><button id="again" class="primary">Play again</button><button id="back">Menu</button></div>
 </dialog>
 <script type="module" src="./src/main.ts"></script>

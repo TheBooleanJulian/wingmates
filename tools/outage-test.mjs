@@ -38,7 +38,7 @@ try {
   ok('nothing paid yet', paid === null);
 } finally { db(); }
 for (const t = Date.now(); !paid && Date.now() - t < 40_000;) await sleep(200);
-const w = await wallet(), place = state.placements.indexOf(0) + 1, due = [50, 30, 20, 12][place - 1] + (place === 1 ? 100 : 0);
-ok('paid once the database was back', paid && paid.pay + paid.firstWin === due && w.buttons === due, JSON.stringify({ place, paid, buttons: w.buttons }));
+const w = await wallet(), place = state.placements.indexOf(0) + 1, due = [50, 30, 20, 12][place - 1] + (place === 1 ? 100 : 0), goals = (paid?.reached ?? []).reduce((s, g) => s + g.pay, 0);
+ok('paid once the database was back', paid && paid.pay + paid.firstWin === due && w.buttons === due + goals, JSON.stringify({ place, paid, buttons: w.buttons }));
 ws.close();
 process.exit(bad ? 1 : 0);

@@ -5,6 +5,7 @@ import {
 import { parseCode, type RoomView } from '../../shared/protocol.ts';
 import { ONLINE, T } from '../../shared/timing.ts';
 import { Clock } from './clock.ts';
+import { newTally, tallies, tallyUp } from '../../shared/goals.ts';
 import { Director, type Decision } from './director.ts';
 import { Net, savedRoom } from './net.ts';
 import { BARE_TABLE, CATALOGUE, dress, owns, type Outfit, type Paid, type Table } from '../../shared/shop.ts';
@@ -110,6 +111,8 @@ async function boot(): Promise<void> {
       menu.setWallet(purse.view);
       return result;
     },
+    rooms: () => purse.rooms(),
+    list: (on) => net?.send({ t: 'list', on }),
     redeem: async (code) => {
       const r = await purse.redeem(code);
       if (r.result === 'ok') sounds.play('buttons');
@@ -140,6 +143,7 @@ async function boot(): Promise<void> {
     menu.setWallet(purse.view);
     if (!game) showLineup();
   };
+  purse.changed = () => menu.setWallet(purse.view);
   const toMenu = () => {
     game?.stop();
     game = null;
@@ -168,7 +172,7 @@ async function boot(): Promise<void> {
   };
   hud.sound(save.sound, toggleSound);
   document.addEventListener('click', (e) => { if ((e.target as Element).closest('button:not(.sound), label')) sounds.play('tap'); });
-  hud.onQuit(() => (net ? hud.confirmLeave(leaveRoom) : toMenu()));
+  hud.onQuit(() => hud.confirmLeave(!!net, net ? leaveRoom : toMenu));
 
   // ---- asking the player ----
   /** Hurries the move on the table. Taps that are part of a flurry, or left over from pressing Roll, don't count. */
@@ -223,6 +227,9 @@ async function boot(): Promise<void> {
     onTap = skip;
   }
 
+  /** What each seat did in the game on the table. The server keeps its own count online. */
+  let done = tallies();
+
   /** Sets the table and plays a game to the end; null if it was stopped. */
   async function play(state: GameState, outfits: Outfit[], table: Table, me: Seat | null, labels: string[], decide: (g: Director) => Promise<Decision>): Promise<GameState | null> {
     game?.stop();
@@ -236,12 +243,14 @@ async function boot(): Promise<void> {
     hud.begin(state.seats, me, labels);
     setScreen('game');
     stage.gap = hud.gap();
+    done = tallies();
     onHover = null;
     onTap = skip;
     const g: Director = new Director(stage, clock, box, {
       turn: (seat) => { hud.turn(seat); if (seat === me) sounds.play('turn'); },
       sound: (name, ms = 0) => sounds.play(name, ms / clock.pace),
       say: (e) => hud.say(e),
+      did: (events) => tallyUp(done, events),
       progress: (s) => hud.progress(s),
       decide: () => decide(g),
     }, state, outfits);
@@ -284,12 +293,12 @@ async function boot(): Promise<void> {
     });
     if (!end) return;
     hud.results(end, { label: w().playAgain, go: () => void startLocal() }, { label: w().menu, go: toMenu }, toMenu);
-    const played = game, paid = me === null ? null : await purse.soloFinish(end.placements.indexOf(me) + 1);
+    const played = game, paid = me === null ? null : await purse.soloFinish(end.placements.indexOf(me) + 1, done[me] ?? newTally());
     if (game === played) showPay(paid);
   }
 
   function showPay(paid: Parameters<typeof payText>[0]): void {
-    hud.paid(payText(paid));
+    hud.paid(payText(paid), paid && typeof paid === 'object' ? paid.reached : []);
     if (paid && typeof paid === 'object') setTimeout(() => sounds.play('buttons'), 900); // after the winning tune
   }
 

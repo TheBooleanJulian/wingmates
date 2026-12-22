@@ -1,4 +1,6 @@
 // Everything you can wear or put on the table, what it costs, and what games pay. Looks only: nothing here changes play.
+import type { Progress, Reached } from './goals.ts';
+
 export const KINDS = ['hat', 'scarf', 'wings', 'plane', 'die', 'table'] as const;
 export type Kind = (typeof KINDS)[number];
 
@@ -72,5 +74,6 @@ export function featured(now: number): ItemId[] {
   return [...new Set([...paid.filter((id) => isGift(id, now)), ...[0, 1, 2].map((i) => paid[(week * 3 + i * 5) % paid.length]!)])].slice(0, 3);
 }
 
-export interface Paid { place: number; pay: number; firstWin: number; buttons: number }
-export interface WalletView { buttons: number; owned: string[]; firstWinReady: boolean }
+/** `buttons` is the balance after all of it. */
+export interface Paid { place: number; pay: number; firstWin: number; reached: Reached[]; buttons: number }
+export interface WalletView { buttons: number; owned: string[]; firstWinReady: boolean; progress: Progress }
