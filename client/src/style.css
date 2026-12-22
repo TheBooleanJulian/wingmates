@@ -49,6 +49,13 @@ legend { padding: 0 0 5px; font-weight: 600; font-size: 13px; color: var(--ink-s
 .sound .waves, .sound .note, .sound .cross { display: none; } .sound[data-volume="off"] .cross, .sound[data-volume="effects"] .waves, .sound[data-volume="all"] .note { display: inline; }
 #buy { width: 100%; margin: 0 0 8px; position: sticky; bottom: -12px; z-index: 1; box-shadow: 0 0 0 6px var(--paper); } #wardrobe #redeem button { width: auto; flex: none; margin: 0; } #redeem { margin-bottom: 8px; } #bonus { text-transform: uppercase; font-size: 16px; } #bonus::placeholder { text-transform: none; }
 #shop-note { margin: 0 0 8px; font-size: 14px; font-weight: 500; }
+.goals, #rooms, #news { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+#goals { margin: 0 0 12px; padding: 4px 12px; border: 1.5px solid var(--line); border-radius: 11px; background: var(--paper-hi); } #goals summary b, #goals h2 b { float: right; } #goals h2 { margin: 12px 0 6px; font-size: 14px; }
+.goals { padding-bottom: 6px; } .goals li { display: grid; grid-template-columns: 1fr auto 52px; align-items: center; gap: 8px; margin: 0; padding: 5px 0 6px; background: linear-gradient(var(--seat-deep), var(--seat-deep)) left bottom / var(--done) 3px no-repeat, linear-gradient(#ddcfb8, #ddcfb8) left bottom / 100% 3px no-repeat; }
+.goals b { display: block; } .goals small { color: var(--ink-soft); font-size: 13px; font-weight: 600; white-space: nowrap; } .goals .buttons::before { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; }
+#rooms { max-height: 176px; overflow-y: auto; } #rooms li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 4px 4px 12px; border: 1.5px solid var(--line); border-radius: 11px; background: var(--paper-hi); } #rooms b, #rooms small { display: block; } #rooms small, .hint, #listed { color: var(--ink-soft); font-size: 13px; } #rooms button { min-height: 40px; flex: none; }
+.hint { margin: 2px 0 6px; } #listed { margin: 0 0 12px; }
+#news li { margin: 0; } #news { margin: 0 0 18px; font-weight: 600; font-size: 15px; }
 .or { margin: 2px 0 0; font-size: 13px; font-weight: 600; color: var(--ink-soft); } #public-room { margin: 0 0 8px; font-weight: 500; }
 #start { width: 100%; margin: 6px 0 10px; position: sticky; bottom: -12px; z-index: 1; box-shadow: 0 0 0 6px var(--paper); }
 #leave, #rejoin, #new-room { width: 100%; margin-bottom: 10px; }

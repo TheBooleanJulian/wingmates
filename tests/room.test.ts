@@ -31,6 +31,7 @@ function table(seed = 1, open: 'private' | 'public' = 'private') {
     },
     say: (id: number, msg: ClientMsg, owned?: string[]) => room.handle(id, msg, owned),
     joinable: () => room.joinable(),
+    advert: () => room.advert(),
     gone: (id: number) => room.gone(id),
     /** Moves time on, running every alarm on the way. Returns false once the room is deleted. */
     pass(ms: number): boolean {
@@ -444,4 +445,49 @@ test('emotes reach everyone, one at a time, and only known ones', () => {
   assert.deepEqual(parseClient('{"t":"emote","emote":"wow","text":"hi"}'), { t: 'emote', emote: 'wow' });
   for (const bad of ['"hello"', '7', 'null', '["wow"]', '"toString"']) assert.equal(parseClient(`{"t":"emote","emote":${bad}}`), null, bad);
   assert.deepEqual(parseClient('{"t":"back"}'), { t: 'back' });
+});
+
+test('the host can open a room to anyone; it is on the list only while there is a seat to take', () => {
+  const t = table(3), ana = t.join('Ana Tan', 0) as number;
+  assert.equal(t.advert(), null);
+  t.say(ana, { t: 'list', on: true });
+  const ad = t.advert()!;
+  assert.equal(ad.players, 1);
+  assert.notEqual(ad.host, 'Ana Tan');
+  const ben = t.join('Rude Words', 1) as number;
+  t.say(ben, { t: 'list', on: false });
+  assert.equal(t.advert()!.players, 2, "a guest can't take it off");
+  const last = JSON.stringify(t.last(ben, 'room'));
+  assert.ok(!last.includes('Ana Tan') && !JSON.stringify(t.last(ana, 'room')).includes('Rude'), 'strangers see given names');
+  t.say(ben, { t: 'me', name: 'Ruder', seat: 1, outfit, table: birch });
+  assert.ok(!JSON.stringify(t.last(ana, 'room')).includes('Ruder'));
+  t.say(ana, { t: 'list', on: false });
+  assert.equal(t.advert(), null);
+  assert.ok(!JSON.stringify(t.last(ben, 'room')).includes('Ana Tan'), 'closing it again reveals nothing');
+  t.say(ana, { t: 'list', on: true });
+  t.gone(ana); t.gone(ben);
+  assert.equal(t.advert(), null, 'nobody home');
+  t.join('Ana Tan', 0, 'secret-1');
+  assert.ok(t.advert());
+  t.join('C', 2); t.join('D', 3);
+  assert.equal(t.advert(), null, 'full');
+  t.say(ana, { t: 'start' });
+  assert.equal(t.d.phase, 'playing');
+  t.say(ana, { t: 'list', on: false });
+  assert.ok(t.d.listed, 'not during a game');
+});
+
+test('a finished game says what each player did, without what a bot did for them', () => {
+  const { t, ana, ben } = duel(5);
+  const count = { 0: 0, 2: 0 } as Record<number, number>;
+  t.d.players[0]!.wallet = 'w1'; t.d.players[1]!.wallet = 'w2';
+  while (t.d.phase === 'playing') {
+    const g = t.d.game!, id = g.turn === 0 ? ana : ben, before = g;
+    if (g.phase === 'roll') t.say(id, { t: 'roll', seq: t.d.seq });
+    else if (legalMoves(g, g.die!).length > 1) t.say(id, { t: 'move', seq: t.d.seq, plane: legalMoves(g, g.die!)[0]! });
+    else t.alarm();
+    if (before.phase === 'move') count[before.turn]! += t.d.game!.planes[before.turn]!.filter((s, i) => s >= 0 && before.planes[before.turn]![i]! < 0).length;
+  }
+  for (const o of t.d.owed) assert.equal(o.tally!.launches, count[o.wallet === 'w1' ? 0 : 2]);
+  assert.equal(Math.max(...t.d.owed.map((o) => o.tally!.homes)), 4);
 });

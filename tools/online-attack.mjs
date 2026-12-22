@@ -8,8 +8,8 @@ function open(room){ const ws=new WebSocket(U+(room?`?room=${room}`:'')), got=[]
 let bad=0; const ok=(n,v,x='')=>{ if(!v) bad++; console.log(v?'ok  ':'FAIL',n,x); };
 const a=open(); await a.ready; a.send({t:'join',name:'<img src=x onerror=alert(1)>',seat:0,outfit:o}); await sleep(700);
 const code=a.last('joined').code; const b=open(code); await b.ready; b.send({t:'join',name:'B',seat:2,outfit:o}); await sleep(500);
-b.send({t:'start'}); b.send({t:'table',bots:2,level:'hard'}); await sleep(400);
-ok('guest cannot start or change the table', a.last('room').room.phase==='lobby'&&a.last('room').room.bots===0);
+b.send({t:'start'}); b.send({t:'list',on:true}); b.send({t:'table',bots:2,level:'hard'}); await sleep(400);
+ok('guest cannot start or change the table', a.last('room').room.phase==='lobby'&&a.last('room').room.bots===0&&!a.last('room').room.listed);
 a.send({t:'start'}); await sleep(500); const g=a.last('game'); ok('game starts for both', !!g&&!!b.last('game'));
 const [mover,other]=g.state.turn===0?[a,b]:[b,a];
 other.send({t:'roll',seq:0}); await sleep(400); ok("can't roll on someone else's turn", !a.last('step'));
@@ -33,6 +33,7 @@ const w=open(); await w.ready; w.send({t:'join',name:'W',seat:0,outfit:{hat:'cro
 ok('unpaid clothes come off', JSON.stringify(w.last('room').room.players[0].outfit)==='{"hat":"none","scarf":"none","wings":"cream","plane":"classic","die":"ivory"}');
 ok('nor can an unpaid table be laid', w.last('room').room.table==='birch');
 ok('wallet keys and ids are never sent out', !/wallet|owned/.test(JSON.stringify(w.got))&&!JSON.stringify(w.got).includes(key)); w.send({t:'leave'});
+const rooms=await Promise.all(Array.from({length:40},()=>api('/api/rooms',undefined,null))); ok('the room list says only what it should, and asking gets limited', rooms.some(x=>x.status===429)&&rooms.filter(x=>x.status===200).every(x=>x.body.every(r=>Object.keys(r).sort().join()==='bots,code,host,level,players')));
 const calls=await Promise.all(Array.from({length:70},()=>api('/api/wallet'))); ok('wallet calls get limited', calls.some(x=>x.status===429), `${calls.filter(x=>x.status===429).length} of 70 refused`);
 let refused=0; const many=Array.from({length:45},()=>open('ZZZZZ8')); await Promise.all(many.map(x=>x.ready)); await sleep(500); refused=many.filter(x=>!x.got.length).length; ok('bulk code guessing gets limited', refused>0, `${refused} of 45 refused`);
 process.exit(bad?1:0);

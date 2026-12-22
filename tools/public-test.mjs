@@ -32,9 +32,9 @@ async function finish() {
   console.log(`     finished at ${clock()}, step ${await ana.ev(`return wingmates.net.seq`)}, stalls ${await ana.ev(`return wingmates.net.stats.stalls`)}`);
   await ana.shot('public-results');
   for (const [i, b] of [ana, ben].entries()) {
-    const r = await b.ev(`return { place: wingmates.game.state.placements.indexOf(wingmates.net.you), text: document.querySelector('#paid').textContent, desyncs: wingmates.net.stats.desyncs }`);
-    const now = await wallet(b), due = PAY[r.place] + (r.place === 0 && before[i].firstWinReady ? 100 : 0);
-    ok(`${b.name} came ${r.place + 1} and got ${due}`, now.buttons - before[i].buttons === due && !r.desyncs, r.text);
+    const r = await b.ev(`return { place: wingmates.game.state.placements.indexOf(wingmates.net.you), text: document.querySelector('#paid').textContent, goals: wingmates.purse.last.reached.reduce((s, g) => s + g.pay, 0), news: [...document.querySelectorAll('#news li')].map((l) => l.textContent), desyncs: wingmates.net.stats.desyncs }`);
+    const now = await wallet(b), due = PAY[r.place] + (r.place === 0 && before[i].firstWinReady ? 100 : 0) + r.goals;
+    ok(`${b.name} came ${r.place + 1} and got ${due}`, now.buttons - before[i].buttons === due && !r.desyncs, [r.text, ...r.news].join(' | '));
   }
 }
 

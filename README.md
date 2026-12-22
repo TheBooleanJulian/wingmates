@@ -5,7 +5,7 @@ Idea by M7Cat. Spec: [docs/GDD.md](docs/GDD.md). Rulings the spec left open: [do
 
 **Play:** https://wingmates.thebooleanjulian.dev
 
-**Status:** v1.2.0, on the web. In English, 简体中文 and 繁體中文. Release checks: [docs/release.md](docs/release.md). Open items: [pending.md](pending.md).
+**Status:** v1.3.0. On the web. In English, 简体中文 and 繁體中文. Release checks: [docs/release.md](docs/release.md). Open items: [pending.md](pending.md).
 
 ## Screenshots
 
@@ -19,10 +19,16 @@ Idea by M7Cat. Spec: [docs/GDD.md](docs/GDD.md). Rulings the spec left open: [do
 
 ![An online room with two players and a bot](docs/screenshots/lobby.jpg)
 
+![Open rooms anyone can join, on a phone](docs/screenshots/rooms.jpg)
+
+![Today's quests and the achievements](docs/screenshots/goals.jpg)
+
 ## What it does
 
 - Join a public game: it starts 20 seconds after the first player arrives, with bots in the empty seats, and everyone gets a made-up name
 - Finished games earn Buttons, spent on hats, scarves, wings, plane parts, dice and tables. Looks only, and other players see them. Private rooms are played on the host's table; in public games everyone sees their own
+- Or pick an open room from the list. Every new room is for friends only until its host opens it to anyone; from then on everybody in it goes by a made-up name
+- Three daily quests, the same for everyone and new at midnight in Singapore, and twelve achievements. Their Buttons arrive by themselves when a game ends
 - Play with friends: create a room, share the link or its 6-character code, and fill empty seats with bots
 - Drop out and come back: your seat is kept, and a bot covers for you after 8 seconds. Turns have a 30-second timer, shown on the player's card; miss two in a row and a bot plays for you until you press "I'm back"
 - Six felt-face emotes in online games. No chat
@@ -57,6 +63,7 @@ Needs Node 22+.
 | `npm run deploy` | build and deploy to Cloudflare Workers (needs Node 22.19 or newer) |
 | `node tools/online-test.mjs URL SPEED` | two headless browsers play a full online game, with a dropped connection and a refresh |
 | `node tools/public-test.mjs URL SPEED` | two headless browsers meet in public games, earn Buttons, buy a hat and see each other wear it |
+| `node tools/rooms-test.mjs URL` | a host opens a room, a stranger joins it from the list, and typed names stay hidden |
 | `node tools/online-attack.mjs URL` | tries to cheat, impersonate, flood, guess room codes and get things for free |
 | `node tools/fit-test.mjs URL` | checks that every message, button and the board fit at six screen sizes |
 | `node tools/db-local.mjs` | a local Postgres for the server and tests (set `PG_BIN`; `stop` ends it) |
@@ -89,7 +96,8 @@ the browser's data loses access. If the database is away, games go on and rooms 
 To hand out Buttons, add a row to `wingmates.codes` with a number of `buttons`; write your own `code` (6 to 32 capitals, digits or dashes) or
 leave it out to get a random one. Anyone can use a code, once each. `max_uses` limits it in all, `expires_at` ends it, and `repeatable` lets the same player use it again and again.
 Players type it in under Dress up. Rooms pay wallets directly when a game ends: once per game, and only players who took at least half of their own turns.
-Games against bots run in the browser, so their result can't be checked; those pay half, at most 10 times a day, and only after 2 minutes.
+Games against bots run in the browser, so their result can't be checked; those pay half, at most 10 times a day, and only after 2 minutes. What the browser says about quests in such a game is capped (`cleanTally`), not checked.
+Quests and achievements are listed in `shared/goals.ts`, with their pay; add one there and in each language file.
 
 Dependencies: Three.js for rendering and `postgres` to reach the database; Vite, TypeScript and Wrangler for development. Characters, planes and board are original,
 built in code with AI assistance (Claude).

@@ -151,12 +151,12 @@ export class Stage {
   }
 
   snap(): void {
-    this.moveCamera(60);
+    this.moveCamera(60, 0);
   }
 
   /** `dt` in seconds. */
   render(dt: number, time: number): void {
-    this.moveCamera(dt);
+    this.moveCamera(dt, time);
     const pulse = 1 + 0.07 * Math.sin(time * 5);
     for (const r of this.rings) r.scale.setScalar(pulse);
     this.confetti.update(dt);
@@ -171,7 +171,7 @@ export class Stage {
     }
   }
 
-  private moveCamera(dt: number): void {
+  private moveCamera(dt: number, time: number): void {
     const view = this.view === 'low' && still.matches ? 'over' : this.view; // no swooping for reduced motion
     const low = view === 'low';
     const k = 1 - Math.exp(-dt / CAMERA.swing);
@@ -220,6 +220,10 @@ export class Stage {
     const menuDist = portrait ? 15 : Math.max(13.5, 8.6 / (free * perUnit));
     const menuTarget = new THREE.Vector3(portrait ? this.menuX * 0.85 : (-(1 - free) * menuDist * perUnit) / 2, portrait ? -1.75 : 0.75, 5.2);
     const target = n.target.clone().lerp(menuTarget, m);
+    if (!still.matches && m > 0.001) { // the menu's slow drift from side to side
+      const t = (time / CAMERA.driftTime) * Math.PI * 2, up = rad(n.elev + CAMERA.driftUp * Math.sin(t * 0.7) * m);
+      back.set(0, Math.sin(up), Math.cos(up)).applyAxisAngle(new THREE.Vector3(0, 1, 0), rad(CAMERA.drift) * Math.sin(t) * m);
+    }
     aim(target, THREE.MathUtils.lerp(mid * n.zoom, menuDist, m));
     // Haze starts well past the board however far back the camera sits (upright phones sit far back).
     const away = cam.position.distanceTo(target);
