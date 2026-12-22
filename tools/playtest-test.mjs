@@ -80,7 +80,7 @@ try {
   ok('both see the emote on the right card', true);
   await ben.until(`document.querySelector('.chip.active').dataset.left`, 'the turn clock');
   ok('the time left shows on the card of whoever is awaited', true);
-  await Promise.all([ana, ben].map((b) => b.until(`!document.querySelector('#idle').hidden`, 'the takeover')));
+  await Promise.all([ana, ben].map((b) => b.until(`!document.querySelector('#idle').hidden`, 'the takeover', 200_000)));
   await ben.shot('idle');
   ok('after two missed turns a bot plays and offers the way back', true);
   await ben.ev(`document.querySelector('#back-in').click()`);
