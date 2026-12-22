@@ -3,7 +3,7 @@
   --paper: #f3ead9; --paper-hi: #fbf6ec; --ink: #45372a; --ink-soft: #6f5d4b; --line: #a58f76;
   --seat: #d8a545; --seat-deep: #9a6f1f; --seat-tint: #efd9a6;
   --gap: 12px; --edge: max(16px, env(safe-area-inset-left));
-  color-scheme: light;
+  color-scheme: only light; /* keep browsers with forced dark mode from recolouring the felt */
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #5a3c28; }
