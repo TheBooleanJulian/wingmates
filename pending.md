@@ -35,7 +35,7 @@
 ## M5: release on the web (decided 2026-12-23)
 
 - [x] Apply `db/20261223090000_wingmates.sql` and provision the role and Hyperdrive (branch `feature/wingmates-schema` in thebooleanjulian-db)
-- [ ] Deploy, then run the live checks
+- [x] Deploy, then run the live checks
 - [ ] After a month or so, remove `WalletObject`: it only moves wallets from before Supabase
 - [ ] itch.io is not planned for now
 

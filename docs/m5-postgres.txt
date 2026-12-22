@@ -21,3 +21,13 @@ ok   returning to a finished public game leads to the menu
 ok   no page errors
 PASSED
 exit 0
+
+One public game on https://wingmates.thebooleanjulian.dev (v1.0.0, Supabase) at normal speed, 2026-12-23:
+
+ok   game 1: the queue put both in one room: HXTYAW HXTYAW
+ok   four seats, given names, bots marked as bots: Sunny Seal, You, Normal bot, Normal bot
+     finished at 896 s, step 652, stalls 0
+ok   Ana came 3 and got 40: +40 Buttons. You have 40.
+ok   Ben came 1 and got 200: +200 Buttons, with your first win of the day. You have 200.
+ok   no page errors
+PASSED
