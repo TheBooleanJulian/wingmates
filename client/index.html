@@ -7,7 +7,7 @@
 <meta name="darkreader-lock"> <!-- Dark Reader: leave the felt colours alone -->
 <meta name="description" content="Aeroplane Chess with plush toys on a tabletop.">
 <title>Wingmates</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 16 16'%3E%3Crect x='-8' y='-8' width='16' height='16' rx='4' fill='%23d8a545'/%3E%3Cpath d='M0-6C1-6 1-4 1-2L6 2V3.500L1 2 .7 4.500 2 6H-2L-.7 4.500-1 2-6 3.500V2L-1-2C-1-4-1-6 0-6Z' fill='%23f3ead9'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 16 16'%3E%3Crect x='-8' y='-8' width='16' height='16' rx='4' fill='%23d8a545'/%3E%3Cpath d='M0-6C1-6 1-4 1-2L6 2V3.5L1 2 .7 4.5 2 6H-2L-.7 4.5-1 2-6 3.5V2L-1-2C-1-4-1-6 0-6Z' fill='%23f3ead9'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./src/style.css">
 </head>
 <body data-screen="loading">
@@ -17,24 +17,37 @@
 <main id="menu" class="patch" hidden>
   <h1 aria-label="Wingmates"></h1>
   <p class="lede">Aeroplane Chess with plush toys.</p>
+  <div id="purse" class="row">
+    <p id="balance" class="buttons" aria-live="polite"></p>
+    <button id="dress">Dress up</button>
+    <button class="icon sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor"/><path class="waves" d="M15 9a4.2 4.2 0 0 1 0 6M17.5 6.5a8 8 0 0 1 0 11"/><path class="cross" d="m15.5 9.5 5 5m0-5-5 5"/></svg></button>
+  </div>
+  <section id="wardrobe" aria-label="Wardrobe" hidden>
+    <fieldset id="pick-kind"><legend class="unseen">Kind of item</legend><div class="options three"></div></fieldset>
+    <fieldset id="pick-item"><legend></legend><div class="options two"></div></fieldset>
+    <p id="shop-note" role="status" hidden></p>
+    <button id="buy" class="primary" hidden></button>
+  </section>
+  <div id="setup">
   <fieldset id="pick-mode"><legend class="unseen">Play against</legend><div class="options two"></div></fieldset>
   <section id="room" hidden>
-    <div class="row"><output id="room-code" aria-label="Room code"></output><button id="invite">Copy invite link</button></div>
+    <div class="row" id="private-room"><output id="room-code" aria-label="Room code"></output><button id="invite">Copy invite link</button></div>
+    <p id="public-room" role="status"></p>
     <ul id="people"></ul>
   </section>
   <section id="online" hidden>
+    <p class="or">Play with friends</p>
     <label class="field">Your name <input id="name" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="Guest"></label>
     <form id="join" class="row"><input id="code" aria-label="Room code" placeholder="Room code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"><button>Join</button></form>
-    <button id="new-room" hidden>Use another room</button>
-    <button id="rejoin" hidden></button>
+    <button id="create">Create a room</button>
+    <button id="new-room" hidden>Not this room</button>
   </section>
   <fieldset id="pick-seat"><legend>Play as</legend><div class="options four"></div></fieldset>
-  <fieldset id="pick-hat"><legend>Hat</legend><div class="options two"></div></fieldset>
-  <fieldset id="pick-wings"><legend>Wings</legend><div class="options four"></div></fieldset>
   <fieldset id="pick-bots"><legend>Bots</legend><div class="options four"></div></fieldset>
   <fieldset id="pick-opponents"><legend>Opponents</legend><div class="options three"></div></fieldset>
   <fieldset id="pick-level"><legend>Bot skill</legend><div class="options three"></div></fieldset>
   <p id="note" role="status" hidden></p>
+  <button id="rejoin" hidden></button>
   <button id="start" class="primary">Start game</button>
   <button id="leave" hidden>Leave room</button>
   <details>
@@ -45,14 +58,19 @@
       <li>Land on other toys to bonk them back to their hangar.</li>
       <li>Bring all four planes to the centre. You need the exact number, or you bounce back.</li>
     </ul>
+    <p>Every finished game earns Buttons: 100, 60, 40 or 25 by place, half that against bots only, and 100 extra for your first win of the day. Spend them on clothes, dice and tablecloths.</p>
     <p>Keys: <kbd>Space</kbd> rolls, <kbd>1</kbd> to <kbd>4</kbd> pick a plane. Click or tap the table to skip an animation.</p>
   </details>
+  </div>
   <footer><span id="version"></span><span>Idea by M7Cat</span><span>Built by TheBooleanJulian</span></footer>
 </main>
 
 <div id="hud" hidden>
   <ul id="players"></ul>
-  <button id="quit" class="quiet">Menu</button>
+  <div id="tools">
+    <button id="quit" class="icon" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.5h14M5 12h14M5 16.5h14"/></svg></button>
+    <button class="icon sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor"/><path class="waves" d="M15 9a4.2 4.2 0 0 1 0 6M17.5 6.5a8 8 0 0 1 0 11"/><path class="cross" d="m15.5 9.5 5 5m0-5-5 5"/></svg></button>
+  </div>
   <section id="controls" class="patch">
     <p id="status" role="status"></p>
     <div id="actions"></div>
@@ -69,6 +87,7 @@
 <dialog id="results" class="patch">
   <h2></h2>
   <ol></ol>
+  <p id="paid" class="buttons" role="status" hidden></p>
   <div class="row"><button id="again" class="primary">Play again</button><button id="back">Menu</button></div>
 </dialog>
 <script type="module" src="./src/main.ts"></script>

@@ -1,11 +1,16 @@
 import type { Difficulty, Seat } from '../../engine/index.ts';
-import { HATS, WINGS, type Outfit } from './roster.ts';
 import { NAME_LENGTH } from '../../shared/protocol.ts';
+import { CATALOGUE, PLAIN, dress, type Outfit, type Table } from '../../shared/shop.ts';
 
-export interface Save { seat: Seat; opponents: 1 | 2 | 3; level: Difficulty; outfits: Outfit[]; name: string; mode: 'solo' | 'online' }
+export interface Save {
+  seat: Seat; opponents: 1 | 2 | 3; level: Difficulty; outfits: Outfit[]; table: Table; name: string; mode: 'solo' | 'online'; sound: boolean;
+}
 
 const KEY = 'wingmates.v1';
-const fresh = (): Save => ({ seat: 0, opponents: 3, level: 'normal', outfits: [0, 1, 2, 3].map(() => ({ hat: 'none', wings: 'cream' })), name: '', mode: 'solo' });
+const fresh = (): Save => ({
+  seat: 0, opponents: 3, level: 'normal', outfits: [0, 1, 2, 3].map(() => ({ ...PLAIN })), table: 'oak', name: '', mode: 'solo',
+  sound: false, // the GDD wants the web version silent until asked
+});
 
 export function load(): Save {
   const save = fresh();
@@ -16,10 +21,9 @@ export function load(): Save {
     if (['easy', 'normal', 'hard'].includes(raw.level as string)) save.level = raw.level!;
     if (typeof raw.name === 'string') save.name = raw.name.slice(0, NAME_LENGTH);
     if (raw.mode === 'online') save.mode = 'online';
-    raw.outfits?.slice(0, 4).forEach((o, i) => {
-      if (Object.hasOwn(HATS, o.hat)) save.outfits[i]!.hat = o.hat;
-      if (Object.hasOwn(WINGS, o.wings)) save.outfits[i]!.wings = o.wings;
-    });
+    if (Object.hasOwn(CATALOGUE.table, raw.table as string)) save.table = raw.table!;
+    save.sound = raw.sound === true;
+    raw.outfits?.slice(0, 4).forEach((o, i) => { save.outfits[i] = dress(o, 'everything'); }); // checked against the wallet once it loads
   } catch { /* unreadable or blocked storage: start fresh */ }
   return save;
 }

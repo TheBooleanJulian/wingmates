@@ -4,7 +4,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import layout from '../../art/layout.json';
 import { stepPoint, type Point, type Seat } from '../../engine/index.ts';
-import { COLOURS, PAPER } from './roster.ts';
+import type { DieSkin, Table } from '../../shared/shop.ts';
+import { COLOURS, DICE, PAPER } from './roster.ts';
 import { CAMERA } from '../../shared/timing.ts';
 import { retry } from './retry.ts';
 
@@ -32,6 +33,7 @@ export class Stage {
   gap = { top: 0, bottom: innerHeight };
   private now = { elev: 14, zoom: 1, menu: 1, target: new THREE.Vector3() };
   private rings: THREE.Mesh[] = [];
+  private cloths = new Map<Table, THREE.Mesh>();
   private confetti: Confetti;
   private haze = new THREE.Fog('#6b4a33');
   private pixelRatio = Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.5 : 2);
@@ -80,6 +82,25 @@ export class Stage {
     for (const m of [slab, face, table]) m.receiveShadow = true;
     slab.castShadow = true;
     this.scene.add(slab, face, table);
+  }
+
+  /** Spread a cloth over the wood, or clear it away. */
+  setTable(kind: Table): void {
+    if (kind !== 'oak' && !this.cloths.has(kind)) {
+      const map = new THREE.CanvasTexture(drawCloth(kind));
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      const size = kind === 'picnic' ? 2.6 : 9;
+      map.repeat.set(84 / size, 84 / size);
+      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(84, 84), new THREE.MeshStandardMaterial({ map, roughness: 0.95 }));
+      cloth.rotation.x = -Math.PI / 2;
+      cloth.position.y = -0.262;
+      cloth.receiveShadow = true;
+      this.scene.add(cloth);
+      this.cloths.set(kind, cloth);
+    }
+    for (const [k, cloth] of this.cloths) cloth.visible = k === kind;
   }
 
   private resize(): void {
@@ -192,6 +213,41 @@ export class Stage {
   }
 }
 
+/** One repeat of a tablecloth. */
+function drawCloth(kind: Exclude<Table, 'oak'>): HTMLCanvasElement {
+  const n = kind === 'picnic' ? 256 : 1024;
+  const canvas = Object.assign(document.createElement('canvas'), { width: n, height: n }), g = canvas.getContext('2d')!;
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; // the same cloth every time
+  if (kind === 'picnic') {
+    g.fillStyle = '#f4ebdb';
+    g.fillRect(0, 0, n, n);
+    g.fillStyle = 'rgb(178 74 70 / .52)';
+    g.fillRect(0, 0, n / 2, n);
+    g.fillRect(0, 0, n, n / 2);
+  } else {
+    g.fillStyle = '#2c3354';
+    g.fillRect(0, 0, n, n);
+    for (let i = 0; i < 26; i++) {
+      // A jittered grid keeps stars from touching or crossing the edge.
+      const x = ((i % 5) + 0.3 + rnd() * 0.4) * (n / 5), y = (Math.floor(i / 5) + 0.3 + rnd() * 0.4) * (n / 5), r = 9 + rnd() * 15, turn = rnd() * 6;
+      if (i === 25) break;
+      g.fillStyle = i % 4 ? '#e9d9ae' : '#d8a545';
+      g.beginPath();
+      for (let k = 0; k < 10; k++) g.lineTo(x + Math.cos(turn + (k * Math.PI) / 5) * (k % 2 ? r * 0.48 : r), y + Math.sin(turn + (k * Math.PI) / 5) * (k % 2 ? r * 0.48 : r));
+      g.fill();
+    }
+  }
+  // Weave: faint threads both ways.
+  for (let i = 0; i < n; i += 2) {
+    g.fillStyle = `rgb(255 255 255 / ${rnd() * 0.07})`;
+    g.fillRect(i, 0, 1, n);
+    g.fillStyle = `rgb(0 0 0 / ${rnd() * 0.07})`;
+    g.fillRect(0, i, n, 1);
+  }
+  return canvas;
+}
+
 /** Rotations that put each face on top. */
 const FACE_UP: Record<number, THREE.Euler> = {
   1: new THREE.Euler(0, 0, 0), 6: new THREE.Euler(Math.PI, 0, 0),
@@ -206,18 +262,19 @@ const PIPS: Record<number, [number, number][]> = {
 export class Die {
   readonly group = new THREE.Group();
   static readonly SIZE = 0.95;
+  private readonly body = new THREE.MeshStandardMaterial({ roughness: 0.35 });
+  private readonly pips = new THREE.MeshStandardMaterial({ roughness: 0.5 });
 
   constructor() {
     const s = Die.SIZE;
-    const cube = new THREE.Mesh(new RoundedBoxGeometry(s, s, s, 5, 0.17), new THREE.MeshStandardMaterial({ color: '#fbf4e6', roughness: 0.35 }));
+    const cube = new THREE.Mesh(new RoundedBoxGeometry(s, s, s, 5, 0.17), this.body);
     cube.castShadow = true;
     this.group.add(cube);
-    const pip = new THREE.MeshStandardMaterial({ color: '#8f423f', roughness: 0.5 });
     for (const [face, spots] of Object.entries(PIPS)) {
       const holder = new THREE.Group();
       holder.quaternion.setFromEuler(FACE_UP[Number(face)]!).invert();
       for (const [x, z] of spots) {
-        const dot = new THREE.Mesh(new THREE.SphereGeometry(face === '1' ? 0.13 : 0.088, 16, 10).scale(1, 0.12, 1), pip);
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(face === '1' ? 0.13 : 0.088, 16, 10).scale(1, 0.12, 1), this.pips);
         dot.position.set(x * 0.23, s / 2, z * 0.23);
         holder.add(dot);
       }
@@ -225,6 +282,21 @@ export class Die {
     }
     this.group.position.set(-2.4, s / 2, 2.4);
     this.group.visible = false;
+    this.dress('ivory');
+  }
+
+  dress(skin: DieSkin): void {
+    const { body, pips, metal } = DICE[skin];
+    this.body.color.set(body);
+    this.body.metalness = metal;
+    this.pips.color.set(pips);
+  }
+
+  /** On show in the menu, a three facing the camera side. */
+  display(at: THREE.Vector3): void {
+    this.group.visible = true;
+    this.group.position.copy(at).setY(Die.SIZE / 2);
+    this.group.quaternion.setFromEuler(new THREE.Euler(0, 0.5, 0));
   }
 
   /** Where a seat's die lands: the open patch beside its home column. */

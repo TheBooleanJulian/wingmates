@@ -2,7 +2,10 @@
 import {
   HOME, applyMove, type Difficulty, type GameEvent, type GameState, type Seat,
 } from '../../engine/index.ts';
-import { COLOURS, HATS, ROSTER, WINGS, nameOf, type Hat, type Wings } from './roster.ts';
+import {
+  CATALOGUE, featured, owns, priceOf, type ItemId, type Kind, type Outfit, type Paid, type Table, type WalletView,
+} from '../../shared/shop.ts';
+import { COLOURS, ROSTER, nameOf, nameOfItem, swatchOf } from './roster.ts';
 import type { Save } from './save.ts';
 import { parseCode, type RoomView } from '../../shared/protocol.ts';
 import { wordmark } from './wordmark.ts';
@@ -31,7 +34,12 @@ export function fail(message: string): void {
 export interface MenuEvents {
   /** A choice changed; it's already in the save. */
   changed(): void;
+  /** Trying something on, or taking it off again. */
+  trying(): void;
+  buy(item: ItemId): Promise<'ok' | 'owned' | 'poor' | 'unknown' | 'unreachable'>;
   startLocal(): void;
+  /** Enter the next public game. */
+  queue(): void;
   /** null opens a new room. */
   join(code: string | null): void;
   startRoom(): void;
@@ -41,12 +49,37 @@ export interface MenuEvents {
 }
 
 const show = (sel: string, on: boolean) => { $(sel).hidden = !on; };
+const amount = (n: number) => `${n.toLocaleString('en')} Button${n === 1 ? '' : 's'}`;
+
+/** What a finished game paid, in words. Empty when there's nothing to say. */
+export function payText(p: Paid | 'too-short' | 'enough-today' | null): string {
+  if (p === null) return '';
+  if (p === 'too-short') return 'Too quick to earn Buttons this time.';
+  if (p === 'enough-today') return "That's all the Buttons bots pay in one day. Games with people still pay.";
+  return `+${amount(p.pay + p.firstWin)}${p.firstWin ? ', with your first win of the day' : ''}. You have ${p.buttons.toLocaleString('en')}.`;
+}
+
+/** "Cocoa wings" where "Cocoa" alone wouldn't say what it is. */
+function fullName(id: ItemId): string {
+  const what = { hat: '', scarf: ' scarf', wings: ' wings', die: ' die', table: '' }[id.split(':')[0] as Kind];
+  return nameOfItem(id) + what;
+}
+
+type Tab = 'week' | Kind;
+const TABS: Record<Tab, string> = { week: 'This week', hat: 'Hats', scarf: 'Scarves', wings: 'Wings', die: 'Dice', table: 'Tables' };
 
 export class Menu {
   private room: { view: RoomView; you: Seat } | null = null;
   private busy = false;
   /** Set when the page was opened from an invite link. */
   private invited: string | null = null;
+  private wallet: WalletView | null = null;
+  private dressing = false;
+  private tab: Tab = 'week';
+  /** Picked in the wardrobe but not owned: worn by the toy on show only. */
+  private trial: ItemId | null = null;
+  /** performance.now() when a public game starts. */
+  private startsAt: number | null = null;
   private readonly save: Save;
   private readonly on: MenuEvents;
 
@@ -63,7 +96,10 @@ export class Menu {
       const c = parseCode(code.value);
       if (c) on.join(c); else this.note('A room code has 6 letters and numbers, like K7MPX4.');
     };
-    $('#start').onclick = () => (this.room ? on.startRoom() : save.mode === 'online' ? on.join(this.invited) : on.startLocal());
+    $('#start').onclick = () => (this.room ? on.startRoom() : save.mode !== 'online' ? on.startLocal() : this.invited ? on.join(this.invited) : on.queue());
+    $('#create').onclick = () => on.join(null);
+    $('#dress').onclick = () => this.wardrobe(!this.dressing);
+    $('#buy').onclick = () => void this.buy();
     $('#new-room').onclick = () => { this.invited = null; this.note(); this.draw(); };
     $('#leave').onclick = () => on.leave();
     $('#invite').onclick = () => void this.invite();
@@ -75,6 +111,66 @@ export class Menu {
     this.save.seat = seat;
     this.draw();
     this.on.changed();
+  }
+
+  /** The look to show: what's worn, plus anything being tried on. */
+  look(): { outfit: Outfit; table: Table; tab: Tab | null } {
+    const outfit = { ...this.save.outfits[this.save.seat]! }, look = { outfit, table: this.save.table, tab: this.dressing ? this.tab : null };
+    if (this.trial) {
+      const [kind, value] = this.trial.split(':') as [Kind, string];
+      if (kind === 'table') look.table = value as Table; else Object.assign(outfit, { [kind]: value });
+      if (look.tab === 'week') look.tab = kind;
+    }
+    return look;
+  }
+
+  setWallet(view: WalletView | null): void {
+    this.wallet = view;
+    this.draw();
+  }
+
+  wardrobe(open: boolean): void {
+    if (open === this.dressing) return;
+    this.dressing = open;
+    this.trial = null;
+    this.shopNote();
+    this.draw();
+    $('#menu').scrollTop = 0;
+    this.on.trying();
+  }
+
+  private shopNote(text = ''): void {
+    $('#shop-note').textContent = text;
+    show('#shop-note', text !== '');
+  }
+
+  private async buy(): Promise<void> {
+    const item = this.trial, b = $<HTMLButtonElement>('#buy');
+    if (!item) return;
+    b.disabled = true;
+    const result = await this.on.buy(item);
+    if (result === 'ok' || result === 'owned') {
+      if (this.trial === item) this.wear(item);
+      this.shopNote(`${fullName(item)}: yours now.`);
+    } else {
+      this.shopNote(result === 'poor' ? 'Not enough Buttons for that yet.' : "Can't reach the shop. Nothing was bought or charged.");
+    }
+    this.draw();
+  }
+
+  private wear(item: ItemId): void {
+    const [kind, value] = item.split(':') as [Kind, string];
+    this.trial = null;
+    if (kind === 'table') this.save.table = value as Table; else Object.assign(this.save.outfits[this.save.seat]!, { [kind]: value });
+    this.on.changed();
+  }
+
+  /** Called every frame, for the public game's countdown. */
+  tick(now: number): void {
+    if (this.startsAt === null) return;
+    const s = Math.max(0, Math.ceil((this.startsAt - now) / 1000)), n = this.room?.view.players.length ?? 0;
+    const text = `${n === 1 ? 'Looking for players.' : `${n} players so far.`} ${s ? `Starts in ${s} s` : 'Starting now'}${n < 4 ? ', with bots in the empty seats.' : '.'}`;
+    if ($('#public-room').textContent !== text) $('#public-room').textContent = text;
   }
 
   note(text = ''): void {
@@ -92,6 +188,7 @@ export class Menu {
   setRoom(room: { view: RoomView; you: Seat } | null): void {
     this.room = room;
     this.busy = false;
+    this.startsAt = room && room.view.open === 'public' && room.view.startsIn !== null ? performance.now() + room.view.startsIn : null;
     this.draw();
   }
 
@@ -115,10 +212,10 @@ export class Menu {
     }
   }
 
-  private group<V extends string | number>(id: string, items: { value: V; label: string; colour?: string; tint?: string; off?: boolean }[], now: V, set: (v: V) => void): void {
+  private group<V extends string | number>(id: string, items: { value: V; label: string; colour?: string | undefined; tint?: string; off?: boolean; price?: string }[], now: V | null, set: (v: V) => void): void {
     $(`${id} .options`).replaceChildren(...items.map((it) => {
       const input = el('input', { type: 'radio', name: id, value: String(it.value), checked: it.value === now, disabled: !!it.off });
-      input.onchange = () => { set(it.value); this.on.changed(); };
+      input.onchange = () => { set(it.value); if (id !== '#pick-kind' && id !== '#pick-item') this.on.changed(); };
       const label = el('label', {}, input);
       if (it.tint) label.style.setProperty('--tint', it.tint);
       if (it.colour) {
@@ -126,7 +223,7 @@ export class Menu {
         dot.style.setProperty('--c', it.colour);
         label.append(dot);
       }
-      label.append(it.label);
+      label.append(it.price ? el('span', {}, it.label, el('small', { textContent: it.price })) : it.label);
       return label;
     }));
   }
@@ -137,12 +234,23 @@ export class Menu {
     const focus = document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'radio' ? document.activeElement : null;
     const online = !room && save.mode === 'online';
     const hosting = !!room && room.view.host === room.you;
+    const open = room?.view.open === 'public';
+    $('#menu').classList.toggle('dressing', this.dressing);
+    show('#setup', !this.dressing);
+    show('#wardrobe', this.dressing);
+    this.drawPurse();
+    if (this.dressing) this.drawWardrobe();
     show('#pick-mode', !room);
     show('#room', !!room);
+    show('#private-room', !open);
+    show('#public-room', open);
+    show('.or', !this.invited);
+    show('#create', !this.invited);
     show('#leave', !!room);
     show('#online', online);
     show('#join', !this.invited);
     show('#new-room', !!this.invited);
+    $<HTMLButtonElement>('#create').disabled = this.busy;
     if (room) this.invited = null;
     show('#pick-opponents', !room && !online);
     show('#pick-bots', hosting);
@@ -153,7 +261,6 @@ export class Menu {
     const taken = (s: Seat) => !!room?.view.players.some((p) => p.seat === s && s !== room.you);
     this.group('#pick-seat', ROSTER.map((r, i) => ({ value: i as Seat, label: r.name, tint: COLOURS[i]!.tint, off: taken(i as Seat) })), save.seat, (v) => {
       save.seat = v;
-      this.drawOutfit();
       this.tint(v);
     });
     const levels = (Object.keys(LEVELS) as Difficulty[]).map((k) => ({ value: k, label: LEVELS[k] }));
@@ -166,16 +273,49 @@ export class Menu {
       this.group('#pick-opponents', ([1, 2, 3] as const).map((n) => ({ value: n, label: String(n) })), save.opponents, (v) => { save.opponents = v; });
       this.group('#pick-level', levels, save.level, (v) => { save.level = v; });
     }
-    this.drawOutfit();
 
     const start = $<HTMLButtonElement>('#start');
     const host = room?.view.players.find((p) => p.seat === room.view.host);
     const enough = !room || room.view.players.length + room.view.bots >= 2;
-    start.textContent = !room ? (!online ? 'Start game' : this.invited ? `Join room ${this.invited}` : 'Create a room')
+    start.textContent = !room ? (!online ? 'Start game' : this.invited ? `Join room ${this.invited}` : 'Find a game')
       : room.view.phase === 'playing' ? 'Joining the game…'
+        : open ? 'Finding players…'
         : !hosting ? `Waiting for ${host?.name ?? 'the host'} to start` : enough ? 'Start game' : 'Invite a friend or add a bot';
     start.disabled = this.busy || (!!room && (!hosting || !enough || room.view.phase === 'playing'));
     if (focus) document.querySelector<HTMLInputElement>(`input[name="${focus.name}"][value="${focus.value}"]`)?.focus({ preventScroll: true });
+  }
+
+  private drawPurse(): void {
+    const { wallet } = this;
+    $('#balance').textContent = wallet ? amount(wallet.buttons) : 'Buttons offline';
+    $('#balance').title = wallet?.firstWinReady ? 'Your first win today pays 100 extra' : '';
+    $('#dress').textContent = this.dressing ? 'Done' : 'Dress up';
+  }
+
+  private drawWardrobe(): void {
+    const { save, tab, trial, wallet } = this, worn = save.outfits[save.seat]!;
+    this.group('#pick-kind', (Object.keys(TABS) as Tab[]).map((k) => ({ value: k, label: TABS[k] })), tab, (v) => {
+      [this.tab, this.trial] = [v, null];
+      this.shopNote();
+      this.draw();
+      this.on.trying();
+    });
+    const wearing = (id: ItemId) => { const [k, v] = id.split(':') as [Kind, string]; return (k === 'table' ? save.table : worn[k]) === v; };
+    const items = tab === 'week' ? featured(Date.now()) : Object.keys(CATALOGUE[tab]).map((v): ItemId => `${tab}:${v}`);
+    $('#pick-item legend').textContent = tab === 'week' ? 'Picked for this week' : tab === 'table' ? 'Your table, whoever you play as' : `For ${nameOf(save.seat)}`;
+    this.group('#pick-item', items.map((id) => {
+      const mine = owns(wallet?.owned ?? [], id) || wearing(id);
+      return { value: id, label: tab === 'week' ? fullName(id) : nameOfItem(id), colour: swatchOf(id), price: priceOf(id) ? (mine ? 'Yours' : priceOf(id)!.toLocaleString('en')) : 'Free' };
+    }), trial ?? items.find(wearing) ?? null, (id) => {
+      this.shopNote();
+      if (owns(wallet?.owned ?? [], id)) this.wear(id); else this.trial = id;
+      this.draw();
+      this.on.trying();
+    });
+    const price = trial ? priceOf(trial)! : 0, short = price - (wallet?.buttons ?? 0), buy = $<HTMLButtonElement>('#buy');
+    show('#buy', !!trial);
+    buy.disabled = !wallet || short > 0;
+    buy.textContent = !trial ? '' : !wallet ? "Can't reach the shop" : short > 0 ? `${amount(short)} to go` : `Buy for ${price.toLocaleString('en')}`;
   }
 
   private drawPeople(view: RoomView, you: Seat): void {
@@ -193,12 +333,6 @@ export class Menu {
 
   private tint(seat: Seat): void {
     for (const [k, v] of [['--seat', 'main'], ['--seat-deep', 'deep'], ['--seat-tint', 'tint']] as const) $('#menu').style.setProperty(k, COLOURS[seat]![v]);
-  }
-
-  private drawOutfit(): void {
-    const outfit = this.save.outfits[this.save.seat]!;
-    this.group('#pick-hat', (Object.keys(HATS) as Hat[]).map((k) => ({ value: k, label: HATS[k] })), outfit.hat, (v) => { outfit.hat = v; });
-    this.group('#pick-wings', (Object.keys(WINGS) as Wings[]).map((k) => ({ value: k, label: WINGS[k].name, colour: WINGS[k].colour })), outfit.wings, (v) => { outfit.wings = v; });
   }
 }
 
@@ -346,6 +480,12 @@ export class Hud {
     });
   }
 
+  /** What the game paid; it can arrive after the results are up. */
+  paid(text: string): void {
+    $('#paid').textContent = text;
+    show('#paid', text !== '');
+  }
+
   results(state: GameState, again: { label: string; go: () => void }, menu: { label: string; go: () => void }): void {
     const d = $<HTMLDialogElement>('#results');
     const [first] = state.placements;
@@ -374,6 +514,16 @@ export class Hud {
     $('#stay').onclick = () => d.close();
     $('#go').onclick = () => { d.close(); leave(); };
     d.showModal();
+  }
+
+  /** The speaker buttons, one in the menu and one at the table. */
+  sound(on: boolean, toggle: () => void): void {
+    document.querySelectorAll<HTMLButtonElement>('button.sound').forEach((b) => {
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-label', 'Sound');
+      b.title = on ? 'Sound is on' : 'Sound is off';
+      b.onclick = toggle;
+    });
   }
 
   onQuit(fn: () => void): void {

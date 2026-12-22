@@ -7,11 +7,13 @@ import { T } from '../../shared/timing.ts';
 import { Clock } from './clock.ts';
 import { Director, type Decision } from './director.ts';
 import { Net, savedRoom, type Lost } from './net.ts';
-import { HATS, WINGS, type Hat, type Outfit, type Wings } from './roster.ts';
+import { CATALOGUE, dress, owns, type Outfit, type Paid } from '../../shared/shop.ts';
+import { Purse } from './purse.ts';
+import { Sounds } from './sound.ts';
 import { load, store } from './save.ts';
 import { Die, Stage, world } from './stage.ts';
 import { ToyBox, type Toy } from './toys.ts';
-import { Hud, LEVELS, Menu, fail, setScreen } from './ui.ts';
+import { Hud, LEVELS, Menu, fail, payText, setScreen } from './ui.ts';
 
 // Test hooks: ?auto plays your seat with a bot, ?speed=20 hurries, ?seed=39 fixes the dice (local games only).
 const query = new URLSearchParams(location.search);
@@ -32,7 +34,7 @@ const base = import.meta.env.BASE_URL;
 
 async function boot(): Promise<void> {
   const save = load();
-  const stage = new Stage(canvas), box = new ToyBox(), clock = new Clock(), hud = new Hud();
+  const stage = new Stage(canvas), box = new ToyBox(), clock = new Clock(), hud = new Hud(), purse = new Purse(), sounds = new Sounds(save.sound);
   const speed = Number(query.get('speed')) || 1;
   clock.speed = speed;
   await Promise.all([stage.load(base), box.load(`${base}toys.glb`)]);
@@ -58,7 +60,13 @@ async function boot(): Promise<void> {
   };
   /** Everyone, or in a room just the toys people have picked. */
   const showLineup = () => {
-    const outfits = ([0, 1, 2, 3] as Seat[]).map((i) => (!room || i === save.seat ? save.outfits[i]! : room.view.players.find((p) => p.seat === i)?.outfit ?? null));
+    const look = menu.look();
+    stage.setTable(look.table);
+    if (look.tab === 'die') {
+      stage.die.dress(look.outfit.die);
+      stage.die.display(new THREE.Vector3(lineX(save.seat) + 1.05, 0, 7));
+    } else stage.die.group.visible = false;
+    const outfits = ([0, 1, 2, 3] as Seat[]).map((i) => (i === save.seat ? look.outfit : !room ? save.outfits[i]! : room.view.players.find((p) => p.seat === i)?.outfit ?? null));
     stage.menuX = lineX(save.seat);
     const key = JSON.stringify([save.seat, outfits]);
     if (key === shown) return;
@@ -99,7 +107,15 @@ async function boot(): Promise<void> {
       hopAt = time;
       if (room) net?.send({ t: 'me', name: save.name, seat: save.seat, outfit: save.outfits[save.seat]! });
     },
+    trying: () => { showLineup(); hopAt = time; },
+    buy: async (item) => {
+      const result = await purse.buy(item);
+      if (result === 'ok') sounds.play('buttons');
+      menu.setWallet(purse.view);
+      return result;
+    },
     startLocal: () => void startLocal(),
+    queue: () => join({ queue: true }),
     join: (code) => join(code),
     startRoom: () => net?.send({ t: 'start' }),
     leave: () => leaveRoom(),
@@ -113,6 +129,7 @@ async function boot(): Promise<void> {
     clock.speed = speed;
     hud.timer('');
     stage.view = 'menu';
+    menu.setWallet(purse.view);
     showLineup();
     onHover = null;
     canvas.style.cursor = '';
@@ -122,6 +139,14 @@ async function boot(): Promise<void> {
     };
     setScreen('menu');
   };
+  const toggleSound = () => {
+    sounds.set(save.sound = !save.sound);
+    store(save);
+    hud.sound(save.sound, toggleSound);
+    setTimeout(() => sounds.play('home'), 60); // once the browser has let audio start
+  };
+  hud.sound(save.sound, toggleSound);
+  document.addEventListener('click', (e) => { if ((e.target as Element).closest('button:not(.sound), label')) sounds.play('tap'); });
   hud.onQuit(() => (net ? hud.confirmLeave(leaveRoom) : toMenu()));
 
   // ---- asking the player ----
@@ -175,15 +200,19 @@ async function boot(): Promise<void> {
     game?.stop();
     clock.clear();
     clock.rush = false;
+    menu.wardrobe(false);
     clearLineup();
+    stage.setTable(save.table);
     hud.closeDialogs();
+    hud.paid('');
     hud.begin(state.seats, me, labels);
     setScreen('game');
     stage.gap = hud.gap();
     onHover = null;
     onTap = skip;
     const g: Director = new Director(stage, clock, box, {
-      turn: (seat) => hud.turn(seat),
+      turn: (seat) => { hud.turn(seat); if (seat === me) sounds.play('turn'); },
+      sound: (name, ms = 0) => sounds.play(name, clock.rush ? 0 : ms / clock.speed),
       say: (e) => hud.say(e),
       progress: (s) => hud.progress(s),
       decide: () => decide(g),
@@ -202,8 +231,9 @@ async function boot(): Promise<void> {
   async function startLocal(): Promise<void> {
     const seats = [save.seat, ...opponents(save.seat, save.opponents)].sort();
     const me = auto ? null : save.seat, seed = newSeed();
-    const hats = Object.keys(HATS) as Hat[], wings = Object.keys(WINGS) as Wings[];
-    const outfits: Outfit[] = save.outfits.map((o, i) => (i === save.seat ? o : { hat: hats[(seed + i * 3) % 4]!, wings: wings[((seed >>> 3) + i) % 4]! }));
+    const any = (kind: 'hat' | 'scarf' | 'wings', n: number) => { const all = Object.keys(CATALOGUE[kind]); return all[n % all.length]; };
+    const outfits: Outfit[] = save.outfits.map((o, i) => (i === save.seat ? o : dress({ hat: any('hat', seed + i * 3), scarf: any('scarf', (seed >>> 5) + i), wings: any('wings', (seed >>> 3) + i) }, 'everything')));
+    purse.soloStart();
     const labels = [0, 1, 2, 3].map((s) => (s === me ? 'You' : `${LEVELS[save.level]} bot`));
     let dice = seedRng(seed), mind = seedRng(seed ^ 0x5bd1e995);
 
@@ -224,10 +254,19 @@ async function boot(): Promise<void> {
       else await clock.wait(T.onlyMovePause);
       return { plane };
     });
-    if (end) hud.results(end, { label: 'Play again', go: () => void startLocal() }, { label: 'Menu', go: toMenu });
+    if (!end) return;
+    hud.results(end, { label: 'Play again', go: () => void startLocal() }, { label: 'Menu', go: toMenu });
+    const played = game, paid = me === null ? null : await purse.soloFinish(end.placements.indexOf(me) + 1);
+    if (game === played) showPay(paid);
+  }
+
+  function showPay(paid: Parameters<typeof payText>[0]): void {
+    hud.paid(payText(paid));
+    if (paid && typeof paid === 'object') setTimeout(() => sounds.play('buttons'), 900); // after the winning tune
   }
 
   // ---- online ----
+  let owedNews: Paid | null = null;
   const setUrl = (code: string | null) => {
     const url = new URL(location.href);
     if (code) url.searchParams.set('room', code); else url.searchParams.delete('room');
@@ -240,10 +279,16 @@ async function boot(): Promise<void> {
     return seat === room!.you ? 'You' : p.here ? p.name : `${p.name} (away)`;
   };
 
-  function join(code: string | null): void {
+  function join(to: ConstructorParameters<typeof Net>[0]): void {
     menu.connecting(true);
-    const n: Net = new Net(code, { name: save.name, seat: save.seat, outfit: save.outfits[save.seat]! }, {
+    menu.wardrobe(false);
+    owedNews = null;
+    const n: Net = new Net(to, { name: save.name, seat: save.seat, outfit: save.outfits[save.seat]!, wallet: purse.key }, {
       room: (view, you) => {
+        if (view.open === 'public' && view.phase === 'lobby' && view.startsIn === null && !game) { // back after the end
+          leaveRoom();
+          return menu.note('That game has finished.');
+        }
         room = { view, you };
         setUrl(view.code);
         save.seat = you;
@@ -256,6 +301,10 @@ async function boot(): Promise<void> {
         menu.setRoom(room);
       },
       game: (state, outfits) => void playOnline(n, state, outfits),
+      paid: (p) => {
+        purse.paid(p);
+        if (document.querySelector<HTMLDialogElement>('#results')!.open) showPay(p); else owedNews = p; // the table is still catching up
+      },
       link: (up) => hud.link(up),
       lost: (why) => {
         leftRoom();
@@ -302,7 +351,11 @@ async function boot(): Promise<void> {
       clock.speed = speed * (n.waiting ? 2.2 : 1); // catch up when the table is behind
       return d;
     });
-    if (end && net === n) hud.results(end, { label: 'Back to the room', go: toMenu }, { label: 'Leave', go: leaveRoom });
+    if (!end || net !== n) return;
+    if (room?.view.open === 'public') hud.results(end, { label: 'Find another game', go: () => { leaveRoom(); join({ queue: true }); } }, { label: 'Menu', go: leaveRoom });
+    else hud.results(end, { label: 'Back to the room', go: toMenu }, { label: 'Leave', go: leaveRoom });
+    if (owedNews) showPay(owedNews);
+    owedNews = null;
   }
 
   // ---- input ----
@@ -323,6 +376,7 @@ async function boot(): Promise<void> {
     last = now;
     time += dt;
     clock.update(dt * 1000);
+    menu.tick(now);
     game?.tick(now);
     game?.toys.flat().forEach((t) => t.update(dt));
     const left = net?.deadline && game && game.state.turn === net.you && !net.waiting ? Math.ceil((net.deadline - now) / 1000) : null;
@@ -344,6 +398,15 @@ async function boot(): Promise<void> {
   toMenu();
   stage.snap();
   stage.renderer.setAnimationLoop(frame);
+  void purse.refresh().then((ok) => {
+    if (!ok) return;
+    const owned = purse.view!.owned;
+    save.outfits = save.outfits.map((o) => dress(o, owned));
+    if (!owns(owned, `table:${save.table}`)) save.table = 'oak';
+    store(save);
+    menu.setWallet(purse.view);
+    if (!game) showLineup();
+  });
 
   // A link with a room code: straight back in if this browser has a seat there, otherwise ready to join.
   const linked = parseCode(query.get('room') ?? ''), mine = savedRoom();
@@ -357,7 +420,7 @@ async function boot(): Promise<void> {
     b.onclick = () => { b.hidden = true; join(mine.code); };
   }
 
-  if (query.has('test')) Object.assign(window, { wingmates: { stage, clock, query, hud, get game() { return game; }, get net() { return net; }, start: startLocal } });
+  if (query.has('test')) Object.assign(window, { wingmates: { stage, clock, query, hud, menu, purse, sounds, get game() { return game; }, get net() { return net; }, start: startLocal } });
   if (auto && query.has('go')) void startLocal();
 }
 

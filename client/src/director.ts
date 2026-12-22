@@ -10,7 +10,8 @@ import type { Stage } from './stage.ts';
 import { world } from './stage.ts';
 import { TOY_SCALE, type Toy, type ToyBox } from './toys.ts';
 import { CAMERA, T } from '../../shared/timing.ts';
-import type { Outfit } from '../../shared/protocol.ts';
+import type { Outfit } from '../../shared/shop.ts';
+import type { Sound } from './sound.ts';
 
 /** A die value, a plane to move, or (online) a state to jump to. */
 export type Decision = { roll: number } | { plane: number } | { sync: GameState };
@@ -21,6 +22,8 @@ export interface Table {
   say(event: GameEvent): void;
   progress(state: GameState): void;
   decide(state: GameState): Promise<Decision>;
+  /** `ms` is how long the animation it goes with takes. */
+  sound(name: Sound, ms?: number): void;
 }
 
 interface Pose { at: THREE.Vector3; yaw: number; scale: number }
@@ -34,9 +37,10 @@ export class Director {
   private readonly stage: Stage;
   private readonly clock: Clock;
   private readonly table: Table;
+  private readonly outfits: Outfit[];
 
   constructor(stage: Stage, clock: Clock, box: ToyBox, table: Table, state: GameState, outfits: Outfit[]) {
-    [this.stage, this.clock, this.table] = [stage, clock, table];
+    [this.stage, this.clock, this.table, this.outfits] = [stage, clock, table, outfits];
     this.state = state;
     this.steps = this.state.planes.map((p) => [...p]);
     this.toys = ([0, 1, 2, 3] as Seat[]).map((seat) => (state.seats.includes(seat) ? [0, 1, 2, 3].map(() => box.make(seat, outfits[seat]!)) : []));
@@ -111,6 +115,8 @@ export class Director {
     const { clock, stage } = this;
     switch (e.type) {
       case 'rolled':
+        stage.die.dress(this.outfits[e.seat]!.die);
+        this.table.sound('roll', T.roll);
         await clock.tween(T.roll, stage.die.throwTo(e.seat, e.value));
         return;
       case 'noMove':
@@ -135,6 +141,7 @@ export class Director {
         const toy = this.toys[e.seat]![e.plane]!;
         await this.settle();
         const y = toy.root.position.y;
+        this.table.sound('home');
         await clock.tween(T.home, (t) => {
           toy.root.position.y = y + Math.abs(Math.sin(t * Math.PI * 2)) * 0.8 * (1 - t);
           toy.body.rotation.y = inOut(t) * Math.PI * 2;
@@ -144,6 +151,7 @@ export class Director {
       }
       case 'finished':
         stage.celebrate(new THREE.Vector3());
+        this.table.sound('win');
         return;
       case 'over': {
         const winners = this.toys[e.placements[0]!]!;
@@ -175,6 +183,7 @@ export class Director {
       toy.root.scale.setScalar(size + (TOY_SCALE - size) * t);
       toy.squash(1 + 0.16 * Math.sin(t * Math.PI) - 0.2 * Math.max(0, t - 0.8) * 5 * (1 - t) * 5);
     });
+    this.table.sound('hop');
     toy.squash(1);
   }
 
@@ -188,6 +197,7 @@ export class Director {
     const end = this.pose(seat, plane).yaw;
     const land = shortTurn(yaw0 + turn, end);
     toy.spin = 34;
+    this.table.sound('fly', ms);
     await this.clock.tween(ms, (t) => {
       const k = inOut(t);
       toy.root.position.lerpVectors(from, to, k);
@@ -199,6 +209,7 @@ export class Director {
     });
     toy.body.rotation.set(0, 0, 0);
     toy.spin = 0;
+    this.table.sound('land');
     await this.clock.tween(110, (t) => toy.squash(1 - 0.2 * Math.sin(t * Math.PI)));
   }
 
@@ -209,6 +220,7 @@ export class Director {
     const home = this.pose(seat, plane);
     const yaw0 = toy.root.rotation.y, turn = shortTurn(yaw0, home.yaw), size = toy.root.scale.x;
     this.lookAt(from, CAMERA.bonkCloseUp);
+    this.table.sound('bonk');
     await this.clock.tween(T.bonk, (t) => {
       if (t < 0.16) { // squashed flat, then pinged away
         toy.squash(1 - 0.5 * Math.sin((t / 0.16) * Math.PI * 0.9));

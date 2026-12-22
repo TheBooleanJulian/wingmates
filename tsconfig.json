@@ -24,6 +24,7 @@
     "engine",
     "shared",
     "server/room.ts",
+    "server/wallet.ts",
     "tests",
     "tools",
     "client/src",

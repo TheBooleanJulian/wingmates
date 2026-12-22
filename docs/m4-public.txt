@@ -1,0 +1,31 @@
+Two headless browsers (desktop and phone size) and two bots on a local server at 25 times normal speed, 2026-12-22.
+
+ok   game 1: the queue put both in one room: CFP2X8 CFP2X8
+ok   four seats, given names, bots marked as bots: You, Lucky Puffin, Normal bot, Normal bot
+     finished at 58 s, step 716, stalls 0
+ok   Ana came 4 and got 25: +25 Buttons. You have 25.
+ok   Ben came 2 and got 60: +60 Buttons. You have 60.
+ok   game 2: the queue put both in one room: D6Q77M D6Q77M
+ok   four seats, given names, bots marked as bots: You, Lucky Mole, Normal bot, Normal bot
+     finished at 107 s, step 669, stalls 0
+ok   Ana came 3 and got 40: +40 Buttons. You have 65.
+ok   Ben came 2 and got 60: +60 Buttons. You have 120.
+ok   game 3: the queue put both in one room: QBU84B QBU84B
+ok   four seats, given names, bots marked as bots: You, Jolly Hedgehog, Normal bot, Normal bot
+     finished at 139 s, step 437, stalls 0
+ok   Ana came 4 and got 25: +25 Buttons. You have 90.
+ok   Ben came 3 and got 40: +40 Buttons. You have 160.
+ok   Ben bought a hat for 150: 160 to 10
+ok   game 4: the queue put both in one room: GTCGA9 GTCGA9
+ok   four seats, given names, bots marked as bots: You, Gentle Hedgehog, Normal bot, Normal bot
+ok   Ana sees Ben wearing it in the next public game: seat 1, bought for 1, wears beanie
+     finished at 182 s, step 567, stalls 0
+ok   Ana came 2 and got 60: +60 Buttons. You have 150.
+ok   Ben came 1 and got 200: +200 Buttons, with your first win of the day. You have 210.
+ok   Ben: four purchases at once stay within 210: ok poor poor poor, 60 left
+ok   Ana: four purchases at once stay within 150: ok poor poor poor, 0 left
+ok   every sound of a game was played: {"tap":5,"home":34,"roll":1297,"fly":495,"land":496,"hop":1318,"turn":307,"bonk":96,"win":4,"buttons":3}
+ok   returning to a finished public game leads to the menu
+ok   no page errors
+PASSED
+exit 0

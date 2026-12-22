@@ -27,9 +27,18 @@ for (const [w, h] of [[320, 568], [360, 640], [390, 698], [412, 915], [844, 390]
     const spill = (e) => { const r = document.createRange(); r.selectNodeContents(e); const t = r.getBoundingClientRect(), b = box(e); return t.width && (t.right > b.right + 1 || t.left < b.left - 1 || t.bottom > b.bottom + 1 || t.top < b.top - 1); };
     for (const l of document.querySelectorAll('#menu label, #menu button, #menu footer')) if (box(l).width && spill(l)) out.push('menu: ' + l.textContent);
     if ($('#menu').scrollWidth > $('#menu').clientWidth) out.push('menu scrolls sideways');
+    const menuFits = (what) => {
+      for (const l of document.querySelectorAll('#menu label, #menu button, #menu footer, #menu p')) if (box(l).width && spill(l)) out.push(what + ': ' + l.textContent);
+      if ($('#menu').scrollWidth > $('#menu').clientWidth) out.push(what + ' scrolls sideways');
+    };
+    $('#pick-mode input[value=online]').click(); menuFits('online'); $('#pick-mode input[value=solo]').click();
+    wingmates.menu.setWallet({ buttons: 12345, owned: [], firstWinReady: true });
+    $('#dress').click();
+    for (const tab of ['week', 'hat', 'scarf', 'wings', 'die', 'table']) { $('#pick-kind input[value=' + tab + ']').click(); $('#pick-item label:last-child input').click(); menuFits('wardrobe ' + tab); }
+    $('#dress').click();
     void wingmates.start();
     await new Promise((r) => setTimeout(r, 2500));
-    const W = 'WWWWWWWWWWWWWWWW', status = $('#status'), panel = $('#controls'), actions = $('#actions'), quit = $('#quit');
+    const W = 'WWWWWWWWWWWWWWWW', status = $('#status'), panel = $('#controls'), actions = $('#actions'), quit = $('#tools');
     const texts = ['Taro has no move. A 6 launches a plane.', 'Third 6 in a row! Lychee loses the turn.', 'Bonk! Lychee sent Butter back to the hangar.', 'Bonk! You sent Lychee back to the hangar.', 'Lychee takes the shortcut.', 'Butter has all four planes home!', 'Waiting for Christopher Lee to move.', 'Waiting for ' + W + ' to move.'];
     const sets = [[['Your turn. Roll the die.', 'A 6! Roll again.'], ['Roll']], [['You rolled a 5. Pick a plane.'], ['Shortcut + Bonk', 'Shortcut + Bonk', 'Bounce back', 'Shortcut + Bonk']], [['You rolled a 6. Pick a plane.'], ['Launch', 'Jump + Bonk']]];
     const check = (what) => {
