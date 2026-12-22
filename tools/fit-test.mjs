@@ -32,8 +32,9 @@ for (const [w, h] of [[320, 568], [360, 640], [390, 698], [412, 915], [844, 390]
       for (const l of document.querySelectorAll('#menu label, #menu button, #menu footer, #menu p')) if (box(l).width && spill(l)) out.push(what + ': ' + l.textContent);
       if ($('#menu').scrollWidth > $('#menu').clientWidth) out.push(what + ' scrolls sideways');
     };
-    $('#pick-mode input[value=online]').click(); menuFits('online'); $('#pick-mode input[value=solo]').click();
-    wingmates.menu.setWallet({ buttons: 12345, owned: [], firstWinReady: true });
+    $('#pick-mode input[value=online]').click(); menuFits('online'); wingmates.menu.rooms = [1, 2, 3].map((i) => ({ code: 'ABCDE' + (i + 1), host: 'Bouncy Hedgehog', players: 3, bots: 1, level: 'normal' })); wingmates.menu.askAgain = Infinity; wingmates.menu.drawRooms(); menuFits('room list'); for (const b of document.querySelectorAll('#rooms button')) if (!box(b).width) out.push('no Join button'); $('#pick-mode input[value=solo]').click();
+    wingmates.menu.setWallet({ buttons: 12345, owned: [], firstWinReady: true, progress: { totals: { bonks: 57 }, day: 20500, today: { bonks: 2, launches: 9 } } });
+    $('#goals').open = true; menuFits('goals'); for (const e of document.querySelectorAll('.goals small, .goals span')) if (box(e).width && spill(e)) out.push('goals: ' + e.textContent); $('#goals').open = false;
     $('#dress').click();
     for (const tab of ['week', 'hat', 'scarf', 'wings', 'plane', 'die', 'table']) { $('#pick-kind input[value=' + tab + ']').click(); $('#pick-item label:last-child input').click(); menuFits('wardrobe ' + tab); }
     $('#shop-note').hidden = false; $('#shop-note').textContent = w.codeUnknown; menuFits('code note');

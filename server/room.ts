@@ -5,14 +5,17 @@ import {
   type Difficulty, type GameState, type Result, type Seat,
 } from '../engine/index.ts';
 import { ONLINE, T, playTime } from '../shared/timing.ts';
+import { newTally, tallies, tallyUp, type Tally } from '../shared/goals.ts';
 import { CATALOGUE, dress, tableFor, type Outfit, type Table } from '../shared/shop.ts';
-import { GIVEN, checksum, type Act, type ClientMsg, type ErrorCode, type RoomView, type ServerMsg } from '../shared/protocol.ts';
+import { GIVEN, checksum, type Act, type ClientMsg, type ErrorCode, type OpenRoom, type RoomView, type ServerMsg } from '../shared/protocol.ts';
 
 export interface Player {
   id: number;
   token: string;
   seat: Seat;
   name: string;
+  /** What strangers see instead of the name, once a room has been open to them. */
+  given?: string;
   outfit: Outfit;
   /** What they'd lay out as the host. */
   table: Table;
@@ -28,7 +31,7 @@ export interface Player {
 }
 
 /** A finished game still to be paid into a wallet. */
-export interface Owed { player: number; wallet: string; receipt: string; place: number; againstPeople: boolean }
+export interface Owed { player: number; wallet: string; receipt: string; place: number; againstPeople: boolean; tally?: Tally }
 
 /** Everything about a room, as stored. */
 export interface RoomData {
@@ -40,6 +43,14 @@ export interface RoomData {
   startAt: number | null;
   /** A public room is used once. */
   spent: boolean;
+  /** On the list of open rooms, by the host's choice. */
+  listed: boolean;
+  /** Was ever on it. Names people typed stay hidden from then on. */
+  masked: boolean;
+  /** What the list was last told about this room. */
+  advert: string;
+  /** What each seat did this game. */
+  tallies: Tally[];
   owed: Owed[];
   phase: 'lobby' | 'playing';
   /** In order of arrival; the first one present is the host. */
@@ -70,7 +81,7 @@ export interface RoomIO {
 }
 
 export const newRoom = (code: string, now: number, open: RoomData['open'] = 'private'): RoomData => ({
-  code, open, born: now, startAt: null, spent: false, owed: [], phase: 'lobby', players: [], nextId: 1, bots: 0, level: 'normal',
+  code, open, born: now, startAt: null, spent: false, listed: false, masked: false, advert: 'null', tallies: tallies(), owed: [], phase: 'lobby', players: [], nextId: 1, bots: 0, level: 'normal',
   games: 0, game: null, seq: 0, outfits: [], table: null, readyAt: 0, emptyAt: now,
 });
 
@@ -106,6 +117,7 @@ export class Room {
         wallet: wallet?.id ?? null, owned: wallet?.owned ?? [], acts: 0, covered: 0, idle: 0,
       };
       d.players.push(p);
+      this.mask();
       this.fitBots();
       if (d.open === 'public') {
         d.startAt ??= this.io.now() + ONLINE.queue * this.io.pace;
@@ -178,6 +190,12 @@ export class Room {
         d.level = msg.level;
         this.fitBots();
         return this.tellRoom();
+      case 'list':
+        if (!lobby || this.host() !== p) return;
+        d.listed = msg.on;
+        d.masked ||= msg.on;
+        this.mask();
+        return this.tellRoom();
       case 'start':
         if (lobby && this.host() === p && d.players.length + d.bots >= 2) this.start();
         return;
@@ -234,6 +252,7 @@ export class Room {
     for (const p of d.players) [p.acts, p.covered, p.idle] = [0, 0, 0];
     d.game = createGame(seats, {}, this.pick(seats));
     d.phase = 'playing';
+    d.tallies = tallies();
     d.games++;
     d.seq = 0;
     d.readyAt = this.io.now();
@@ -241,10 +260,12 @@ export class Room {
     for (const p of d.players) this.sendGame(p.id);
   }
 
-  private step(act: Act): void {
+  /** `own` is false when a bot or the timer decided. */
+  private step(act: Act, own = true): void {
     const d = this.data;
     const { state, events }: Result = 'roll' in act ? applyRoll(d.game!, act.roll) : applyMove(d.game!, act.plane);
     d.game = state;
+    tallyUp(d.tallies, events, own);
     d.seq++;
     d.readyAt = this.io.now() + playTime(events) * this.io.pace;
     if (state.phase === 'over') {
@@ -266,6 +287,7 @@ export class Room {
       d.owed.push({
         player: p.id, wallet: p.wallet, receipt: `${d.code}-${d.born}-${d.games}`, place: placements.indexOf(p.seat) + 1,
         againstPeople: played.some((q) => q !== p && q.wallet !== p.wallet),
+        tally: d.tallies[p.seat] ?? newTally(),
       });
     }
   }
@@ -327,9 +349,9 @@ export class Room {
     if (p && due.by !== 'only-move') p.covered++;
     if (p && due.by === 'person') p.idle = (p.idle ?? 0) + 1;
     const gaveUp = !!p && due.by === 'person' && this.isIdle(p);
-    if (g.phase === 'roll') this.step({ roll: this.die() });
-    else if (due.by === 'bot') this.step({ plane: chooseMove(g, d.level, Math.floor(this.io.random() * 2 ** 32))[0] });
-    else this.step({ plane: this.pick(legalMoves(g, g.die!)) });
+    if (g.phase === 'roll') this.step({ roll: this.die() }, false);
+    else if (due.by === 'bot') this.step({ plane: chooseMove(g, d.level, Math.floor(this.io.random() * 2 ** 32))[0] }, false);
+    else this.step({ plane: this.pick(legalMoves(g, g.die!)) }, due.by === 'only-move');
     if (gaveUp && this.data.phase === 'playing') this.tellRoom();
     return true;
   }
@@ -366,8 +388,19 @@ export class Room {
   private givenName(): string {
     for (;;) {
       const name = `${this.pick(GIVEN.first)} ${this.pick(GIVEN.second)}`;
-      if (!this.data.players.some((p) => p.name === name)) return name;
+      if (!this.data.players.some((p) => p.name === name || p.given === name)) return name;
     }
+  }
+
+  private mask(): void {
+    if (this.data.masked) for (const p of this.data.players) p.given ??= this.givenName();
+  }
+
+  /** What the list of open rooms should say about this one; null takes it off. */
+  advert(): Omit<OpenRoom, 'code'> | null {
+    const d = this.data, host = this.host();
+    if (!d.listed || d.open !== 'private' || d.phase !== 'lobby' || d.emptyAt !== null || d.players.length > 3 || !host) return null;
+    return { host: host.given!, players: d.players.length, bots: d.bots, level: d.level };
   }
 
   private any<K extends keyof Outfit>(kind: K): Outfit[K] {
@@ -385,10 +418,10 @@ export class Room {
   private view(): RoomView {
     const d = this.data;
     return {
-      code: d.code, open: d.open, startsIn: d.startAt === null || d.spent || d.phase === 'playing' ? null : Math.max(0, d.startAt - this.io.now()), phase: d.phase, bots: d.bots, level: d.level, host: this.host()?.seat ?? null,
+      code: d.code, open: d.open, listed: d.listed, given: d.open === 'public' || d.masked, startsIn: d.startAt === null || d.spent || d.phase === 'playing' ? null : Math.max(0, d.startAt - this.io.now()), phase: d.phase, bots: d.bots, level: d.level, host: this.host()?.seat ?? null,
       table: (d.phase === 'playing' ? d.table : this.host()?.table) ?? null,
       left: this.left(),
-      players: d.players.map((p) => ({ seat: p.seat, name: p.name, outfit: p.outfit, here: p.awayAt === null, idle: d.phase === 'playing' && this.isIdle(p) })),
+      players: d.players.map((p) => ({ seat: p.seat, name: d.masked ? p.given! : p.name, outfit: p.outfit, here: p.awayAt === null, idle: d.phase === 'playing' && this.isIdle(p) })),
     };
   }
 

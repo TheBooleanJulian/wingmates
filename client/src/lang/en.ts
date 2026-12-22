@@ -1,4 +1,5 @@
 import { CATALOGUE, type ItemId, type Kind } from '../../../shared/shop.ts';
+import type { BadgeId, Count } from '../../../shared/goals.ts';
 import type { Emote } from '../../../shared/protocol.ts';
 import type { Volume } from '../sound.ts';
 import type { Difficulty } from '../../../engine/index.ts';
@@ -23,6 +24,11 @@ export interface Words {
   waitingForHost(name: string | null): string; inviteOrBot: string;
   soFar(people: number): string; startsIn(s: number, botsToo: boolean): string;
   connecting: string; badCode: string; copyInvite: string; copied: string; copyFailed: string; invitation: string;
+  join: string; joinHost(host: string): string; roomInfo(people: number, bots: number, level: string): string; noRooms: string; roomsOffline: string;
+  roomClosed: string; roomOpen: string;
+  /** What a quest or achievement asks for. */
+  goals: Record<Count, (n: number) => string>; badges: Record<BadgeId, string>; goalDone: string;
+  questDone(goal: string, pay: string): string; badgeDone(name: string, pay: string): string;
   finished: string; goBack(code: string): string;
   lost: Record<'not-found' | 'full' | 'started' | 'busy' | 'unreachable' | 'replaced', string>;
   /** `n` is already written out, like 1,200. */
@@ -71,6 +77,19 @@ export const en: Words = {
   startsIn: (s, bots) => `${s ? `Starts in ${s} s` : 'Starting now'}${bots ? ', with bots in the empty seats.' : '.'}`,
   connecting: 'Connecting…', badCode: 'A room code has 6 letters and numbers, like K7MPX4.', copyInvite: 'Copy invite link', copied: 'Link copied',
   copyFailed: "Couldn't copy the link. Tell your friends the code instead.", invitation: 'Play Wingmates with me',
+  join: 'Join', joinHost: (host) => `Join ${host}'s room`, noRooms: 'No open rooms right now. Create one and open it to anyone.', roomsOffline: "Can't reach the list of rooms.",
+  roomInfo: (people, bots, level) => `${people} of 4 here${bots ? `, ${bots} ${level.toLowerCase()} ${bots > 1 ? 'bots' : 'bot'}` : ''}`,
+  roomClosed: 'Friends only', roomOpen: 'Anyone',
+  goals: {
+    games: (n) => (n > 1 ? `Finish ${n} games` : 'Finish a game'), wins: (n) => (n > 1 ? `Win ${n} games` : 'Win a game'), podiums: () => 'Come 1st or 2nd', online: (n) => (n > 1 ? `Finish ${n} online games` : 'Finish an online game'),
+    launches: (n) => (n > 1 ? `Launch ${n} planes` : 'Launch a plane'), bonks: (n) => `Bonk ${n} toys`, flights: (n) => (n > 1 ? `Take ${n} shortcuts` : 'Take a shortcut'), jumps: (n) => `Jump ahead ${n} times`,
+    homes: (n) => `Bring ${n} planes home`, clean: () => 'Win without being bonked', triples: () => 'Bonk 3 toys in one game',
+  },
+  badges: {
+    takeoff: 'First flight', winner: 'First win', ace: 'Flying ace', regular: 'Regular', flyer: 'Frequent flyer', company: 'Good company', bumper: 'Bumper plane', menace: 'Menace of the skies',
+    triple: 'Triple trouble', navigator: 'Navigator', homing: 'Homing toy', spotless: 'Not a scratch',
+  },
+  goalDone: 'Done', questDone: (goal, pay) => `Quest done: ${goal}. +${pay}`, badgeDone: (name, pay) => `Achievement: ${name}! +${pay}`,
   finished: 'That game has finished.', goBack: (code) => `Go back to room ${code}`,
   lost: {
     'not-found': "That room doesn't exist. Check the code, or create a new room.",

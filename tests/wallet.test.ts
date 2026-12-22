@@ -13,7 +13,7 @@ test('places pay 100, 60, 40, 25 against people and half against bots, plus 100 
   assert.deepEqual([2, 3, 4].map((p) => pay(w, p, false, T0).pay), [30, 20, 12]);
   assert.equal(w.buttons, 187);
   assert.ok(viewOf(w, T0).firstWinReady);
-  assert.deepEqual(pay(w, 1, true, T0), { place: 1, pay: 100, firstWin: 100, buttons: 387 });
+  assert.deepEqual(pay(w, 1, true, T0), { place: 1, pay: 100, firstWin: 100, reached: [], buttons: 387 });
   assert.ok(!viewOf(w, T0).firstWinReady);
   assert.equal(pay(w, 1, false, T0).firstWin, 0);
   assert.equal(pay(w, 1, false, Date.UTC(2026, 11, 22, 15, 59)).firstWin, 0, 'still the same day in Singapore');

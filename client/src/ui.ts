@@ -8,7 +8,8 @@ import {
 import { COLOURS, SLOTS, nameOf, swatchOf } from './roster.ts';
 import { LANGS, givenName, nameOfItem, speak, w, type Lang, type Who } from './lang/index.ts';
 import type { Save } from './save.ts';
-import { EMOTES, parseCode, type Emote, type RoomView } from '../../shared/protocol.ts';
+import { BADGES, QUESTS, questsOn, type BadgeId, type Goal, type Reached } from '../../shared/goals.ts';
+import { EMOTES, parseCode, type Emote, type OpenRoom, type RoomView } from '../../shared/protocol.ts';
 import { face } from './emotes.ts';
 import type { Volume } from './sound.ts';
 import { fromSaveCode } from '../../shared/savecode.ts';
@@ -19,7 +20,7 @@ const LEVELS: Difficulty[] = ['easy', 'normal', 'hard'];
 /** Written the way the current language writes numbers. */
 const num = (n: number) => n.toLocaleString(w().numbers);
 /** A player's name; the ones given to strangers are translated. */
-export const nameIn = (view: RoomView, name: string): string => (view.open === 'public' ? givenName(name) : name);
+export const nameIn = (view: RoomView, name: string): string => (view.given ? givenName(name) : name);
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
   const n = Object.assign(document.createElement(tag), props);
@@ -57,6 +58,10 @@ export interface MenuEvents {
   queue(): void;
   /** null opens a new room. */
   join(code: string | null): void;
+  /** The rooms anyone may join; null if they can't be fetched. */
+  rooms(): Promise<OpenRoom[] | null>;
+  /** The host opens or closes the room. */
+  list(on: boolean): void;
   startRoom(): void;
   leave(): void;
   /** The host changed the bots. */
@@ -84,9 +89,14 @@ export function payText(p: Paid | 'too-short' | 'enough-today' | null): string {
   return w().paid(amount(p.pay + p.firstWin), num(p.buttons), p.firstWin > 0);
 }
 
+/** "Quest done: Bonk 3 toys +50" */
+const reachedText = (r: Reached): string => (r.kind === 'quest' ? w().questDone(goalText(QUESTS[r.id]), num(r.pay)) : w().badgeDone(w().badges[r.id], num(r.pay)));
+const goalText = (g: Goal): string => w().goals[g.count](g.n);
+
 /** "Cocoa wings" where "Cocoa" alone wouldn't say what it is. */
 const fullName = (id: ItemId): string => w().full(id.split(':')[0] as Kind, nameOfItem(w(), id));
 
+const ROOMS_EVERY = 6000;
 type Tab = 'week' | Kind;
 const TABS: Tab[] = ['week', 'hat', 'scarf', 'wings', 'plane', 'die', 'table'];
 
@@ -102,6 +112,9 @@ export class Menu {
   private trial: ItemId | null = null;
   /** performance.now() when a public game starts. */
   private startsAt: number | null = null;
+  /** The list of open rooms, and when to ask for it again. */
+  private rooms: OpenRoom[] | null = [];
+  private askAgain = 0;
   private readonly save: Save;
   private readonly on: MenuEvents;
 
@@ -243,6 +256,10 @@ export class Menu {
 
   /** Called every frame, for the public game's countdown. */
   tick(now: number): void {
+    if (now > this.askAgain && !this.room && !this.busy && !document.hidden && !$('#open-rooms').hidden && $('#open-rooms').offsetParent) {
+      this.askAgain = now + ROOMS_EVERY;
+      void this.on.rooms().then((r) => { this.rooms = r; this.drawRooms(); });
+    }
     if (this.startsAt === null) return;
     const s = Math.max(0, Math.ceil((this.startsAt - now) / 1000)), n = this.room?.view.players.length ?? 0;
     const text = `${w().soFar(n)} ${w().startsIn(s, n < 4)}`;
@@ -262,6 +279,7 @@ export class Menu {
   }
 
   setRoom(room: { view: RoomView; you: Seat } | null): void {
+    this.askAgain = 0;
     this.room = room;
     this.busy = false;
     this.startsAt = room && room.view.open === 'public' && room.view.startsIn !== null ? performance.now() + room.view.startsIn : null;
@@ -315,12 +333,17 @@ export class Menu {
     show('#setup', !this.dressing);
     show('#wardrobe', this.dressing);
     this.drawPurse();
+    this.drawGoals();
+    this.drawRooms();
     if (this.dressing) this.drawWardrobe();
     show('#pick-mode', !room);
     show('#room', !!room);
     show('#private-room', !open);
     show('#public-room', open);
-    show('.or', !this.invited);
+    show('#open-rooms', online && !this.invited);
+    show('#friends', !this.invited);
+    show('#pick-open', hosting && !open);
+    show('#listed', !!room?.view.listed);
     show('#create', !this.invited);
     show('#leave', !!room);
     show('#online', online);
@@ -343,6 +366,7 @@ export class Menu {
     if (room) {
       const { view } = room;
       this.group('#pick-bots', [0, 1, 2, 3].map((n) => ({ value: n, label: n ? String(n) : w().none, off: n > 4 - view.players.length })), view.bots, (n) => this.on.table(n, view.level));
+      this.group('#pick-open', [{ value: 'closed', label: w().roomClosed }, { value: 'open', label: w().roomOpen }], view.listed ? 'open' : 'closed', (v) => this.on.list(v === 'open'));
       this.group('#pick-level', levels, view.level, (v) => this.on.table(view.bots, v));
       this.drawPeople(view, room.you);
     } else {
@@ -356,9 +380,44 @@ export class Menu {
     start.textContent = !room ? (!online ? w().start : this.invited ? w().joinRoom(this.invited) : w().findGame)
       : room.view.phase === 'playing' ? w().joiningGame
         : open ? w().findingPlayers
-        : !hosting ? w().waitingForHost(host?.name ?? null) : enough ? w().start : w().inviteOrBot;
+        : !hosting ? w().waitingForHost(host ? nameIn(room.view, host.name) : null) : enough ? w().start : w().inviteOrBot;
     start.disabled = this.busy || (!!room && (!hosting || !enough || room.view.phase === 'playing'));
     if (focus) document.querySelector<HTMLInputElement>(`input[name="${focus.name}"][value="${focus.value}"]`)?.focus({ preventScroll: true });
+  }
+
+  /** Today's three quests and every achievement, with how far along they are. */
+  private drawGoals(): void {
+    const p = this.wallet?.progress;
+    show('#goals', !!p);
+    if (!p) return;
+    const row = (g: Goal, have: number, name?: string) => {
+      const n = Math.min(have, g.n), li = el('li', { className: n >= g.n ? 'done' : '' },
+        el('span', {}, ...(name ? [el('b', { textContent: name })] : []), goalText(g)),
+        el('small', { textContent: n >= g.n ? w().goalDone : g.n > 1 ? `${num(n)}/${num(g.n)}` : '' }), el('small', { className: 'buttons', textContent: num(g.pay) }));
+      li.style.setProperty('--done', `${(100 * n) / g.n}%`);
+      return li;
+    };
+    const quests = questsOn(p.day).map((id) => QUESTS[id]), badges = Object.keys(BADGES) as BadgeId[];
+    const did = quests.filter((g) => (p.today[g.count] ?? 0) >= g.n).length, got = badges.filter((id) => (p.totals[BADGES[id].count] ?? 0) >= BADGES[id].n).length;
+    $('#goals-now').textContent = `${did}/${quests.length}`;
+    $('#badges-now').textContent = `${got}/${badges.length}`;
+    $('#quests').replaceChildren(...quests.map((g) => row(g, p.today[g.count] ?? 0)));
+    $('#badges').replaceChildren(...badges.map((id) => row(BADGES[id], p.totals[BADGES[id].count] ?? 0, w().badges[id])));
+  }
+
+  private drawRooms(): void {
+    const { rooms } = this;
+    const key = JSON.stringify([rooms, this.busy, this.save.lang]);
+    if ($('#rooms').dataset.key === key) return; // keep the focus and any press in progress
+    $('#rooms').dataset.key = key;
+    $('#rooms').replaceChildren(...(rooms ?? []).map((r) => {
+      const b = el('button', { textContent: w().join, disabled: this.busy }), host = givenName(r.host);
+      b.setAttribute('aria-label', w().joinHost(host));
+      b.onclick = () => { this.askAgain = 0; this.on.join(r.code); };
+      return el('li', {}, el('span', {}, el('b', { textContent: host }), el('small', { textContent: w().roomInfo(r.players, r.bots, w().levels[r.level]) })), b);
+    }));
+    $('#no-rooms').textContent = rooms === null ? w().roomsOffline : rooms.length ? '' : w().noRooms;
+    show('#no-rooms', !rooms?.length);
   }
 
   private drawPurse(): void {
@@ -607,7 +666,9 @@ export class Hud {
   }
 
   /** What the game paid; it can arrive after the results are up. */
-  paid(text: string): void {
+  paid(text: string, reached: Reached[] = []): void {
+    $('#news').replaceChildren(...reached.map((r) => el('li', { textContent: reachedText(r) })));
+    show('#news', reached.length > 0);
     $('#paid').textContent = text;
     show('#paid', text !== '');
   }
@@ -627,7 +688,9 @@ export class Hud {
       $(id).onclick = close(b.go);
     }
     d.oncancel = escape;
+    $<HTMLDialogElement>('#confirm').close(); // nothing left to leave
     d.showModal();
+    d.scrollTop = 0; // the focused button may be below the fold
   }
 
   /** Something else is about to take over the screen. */
@@ -635,8 +698,11 @@ export class Hud {
     document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close());
   }
 
-  confirmLeave(leave: () => void): void {
+  /** Asks first: a bot takes over online, and a game against bots isn't kept. */
+  confirmLeave(online: boolean, leave: () => void): void {
     const d = $<HTMLDialogElement>('#confirm');
+    show('#leave-online', online);
+    show('#leave-local', !online);
     $('#stay').onclick = () => d.close();
     $('#go').onclick = () => { d.close(); leave(); };
     d.showModal();

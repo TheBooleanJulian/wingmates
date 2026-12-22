@@ -17,7 +17,14 @@ export const T = {
   noHurry: 450, // but not a tap this soon after the move began or after another tap: that's just an eager finger
 };
 
+/** Toys at rest float a little. Height and sway are in toy sizes, speed in radians a second, tilt and turn in radians. The sway and turn are what shows from above. */
+export const IDLE = { height: 0.075, sway: 0.045, speed: 1.9, tilt: 0.05, turn: 0.11, prop: 5 };
+
 export const CAMERA = {
+  /** How far the menu camera drifts to each side and up, in degrees, and the seconds one drift takes. */
+  drift: 3.2,
+  driftUp: 1,
+  driftTime: 26,
   low: 35, // degrees above the table while a plane is moving
   over: 84, // near-overhead while nothing moves
   /** Stay low this long after a move, so back-to-back bot moves don't bob the camera. Your turn ignores it. */

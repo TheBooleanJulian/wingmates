@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { after, test } from 'node:test';
 import postgres from 'postgres';
 import { Store, withDb, type OldWallet } from '../server/store.ts';
+import { dayOf, newTally } from '../shared/goals.ts';
 import { SOLO } from '../server/wallet.ts';
 
 const url = process.env.TEST_DATABASE_URL, opts = { skip: url ? false : 'no TEST_DATABASE_URL' };
@@ -21,14 +22,14 @@ const balanced = async (id: string) => {
 
 test('looking at a wallet does not create one', opts, async () => {
   const id = newId();
-  assert.deepEqual(await store().view(id), { buttons: 0, owned: [], firstWinReady: true });
+  assert.deepEqual(await store().view(id), { buttons: 0, owned: [], firstWinReady: true, progress: { totals: {}, day: dayOf(Date.now()), today: {} } });
   assert.equal((await sql`select 1 from wingmates.wallets where id = ${id}`).length, 0);
 });
 
 test('a game pays once, even when asked ten times at once', opts, async () => {
   const id = newId(), s = store();
   const got = await Promise.all(Array.from({ length: 10 }, () => s.award(id, 'game-1', 1, true)));
-  assert.deepEqual(got.filter(Boolean), [{ place: 1, pay: 100, firstWin: 100, buttons: 200 }]);
+  assert.deepEqual(got.filter(Boolean), [{ place: 1, pay: 100, firstWin: 100, reached: [], buttons: 200 }]);
   assert.equal((await s.award(id, 'game-2', 2, true))!.buttons, 260);
   await balanced(id);
 });
@@ -80,7 +81,9 @@ test('a wallet from before Postgres moves over once, and its games stay paid', o
   const id = newId(), old: OldWallet = { buttons: 90, owned: ['hat:beanie'], winDay: 5, receipts: ['old-game'], solo: { startedAt: null, day: 3, games: 2 } };
   const s = store(undefined, async () => old);
   await Promise.all([s.view(id), s.view(id), s.soloStart(id)]);
-  assert.deepEqual(await s.view(id), { buttons: 90, owned: ['hat:beanie'], firstWinReady: true });
+  const { progress, ...rest } = await s.view(id);
+  assert.deepEqual(rest, { buttons: 90, owned: ['hat:beanie'], firstWinReady: true });
+  assert.deepEqual(progress.totals, {});
   assert.equal(await s.award(id, 'old-game', 1, true), null);
   assert.equal((await s.buy(id, 'hat:beanie')).result, 'owned');
 });
@@ -98,4 +101,19 @@ test('a database that is away fails within seconds', opts, async () => {
   const t = Date.now();
   await assert.rejects(withDb('postgres://x@127.0.0.1:1/x', () => {}, (db) => new Store(db).view(newId())));
   assert.ok(Date.now() - t < 9000);
+});
+
+test('goals are counted and paid once per game, together with the place', opts, async () => {
+  const id = newId(), s = store(), tally = { ...newTally(), launches: 5, bonks: 3, homes: 4 };
+  const got = (await Promise.all(Array.from({ length: 6 }, () => s.award(id, 'g1', 1, true, tally)))).filter(Boolean);
+  assert.equal(got.length, 1);
+  const earned = got[0]!.reached.reduce((sum, r) => sum + r.pay, 0);
+  assert.ok(got[0]!.reached.some((r) => r.id === 'winner') && got[0]!.reached.some((r) => r.id === 'triple'));
+  const v = await s.view(id);
+  assert.equal(v.buttons, 200 + earned);
+  assert.deepEqual([v.progress.totals.games, v.progress.totals.bonks, v.progress.today.launches], [1, 3, 5]);
+  const more = await Promise.all(['g2', 'g3', 'g4'].map((g) => s.award(id, g, 2, true, tally)));
+  assert.equal(more.flatMap((m) => m!.reached).filter((r) => r.kind === 'badge' && r.id === 'bumper').length, 1);
+  assert.equal((await s.view(id)).progress.totals.bonks, 12);
+  await balanced(id);
 });

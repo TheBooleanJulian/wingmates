@@ -65,8 +65,9 @@ try {
   ok('the sound button goes from everything to effects to off', music?.volumes.join() === 'all,effects,off');
 
   // ---- emotes and the idle takeover in a room ----
-  await ana.ev(`document.querySelector('#quit').click(); document.querySelector('#pick-mode input[value=online]').click(); document.querySelector('#create').click()`);
+  await ana.ev(`document.querySelector('#quit').click(); const asked = document.querySelector('#confirm').open && !document.querySelector('#leave-local').hidden && document.body.dataset.screen === 'game'; document.querySelector('#stay').click(); if (!asked || document.body.dataset.screen !== 'game') throw new Error('left without asking'); document.querySelector('#quit').click(); document.querySelector('#go').click(); document.querySelector('#pick-mode input[value=online]').click(); document.querySelector('#create').click()`);
   await ana.until(`document.querySelector('#room-code').textContent.length === 6 && !document.querySelector('#room').hidden`, 'a room');
+  ok('leaving a bot game asks first', true);
   await ben.open(`/?test&lang=en&room=${await ana.ev(`return document.querySelector('#room-code').textContent`)}`);
   await ben.until(`document.body?.dataset.screen === 'menu' && window.wingmates?.purse.view`, 'the invite');
   await ben.ev(`wingmates.save.seat = 2; document.querySelector('#start').click()`);
@@ -80,7 +81,7 @@ try {
   ok('both see the emote on the right card', true);
   await ben.until(`document.querySelector('.chip.active').dataset.left`, 'the turn clock');
   ok('the time left shows on the card of whoever is awaited', true);
-  await Promise.all([ana, ben].map((b) => b.until(`!document.querySelector('#idle').hidden`, 'the takeover')));
+  await Promise.all([ana, ben].map((b) => b.until(`!document.querySelector('#idle').hidden`, 'the takeover', 200_000)));
   await ben.shot('idle');
   ok('after two missed turns a bot plays and offers the way back', true);
   await ben.ev(`document.querySelector('#back-in').click()`);

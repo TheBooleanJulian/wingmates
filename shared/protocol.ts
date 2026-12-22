@@ -14,6 +14,8 @@ export type ClientMsg =
   | { t: 'join'; name: string; seat: Seat; outfit: Outfit; table: Table; token?: string; wallet?: string }
   | { t: 'me'; name: string; seat: Seat; outfit: Outfit; table: Table }
   | { t: 'table'; bots: number; level: Difficulty }
+  /** The host opens the room to anyone, or closes it to newcomers without the code. */
+  | { t: 'list'; on: boolean }
   | { t: 'start' }
   /** `seq` is the last step seen, so a click that arrives after the timer already played is ignored. */
   | { t: 'roll'; seq: number }
@@ -29,11 +31,18 @@ export const EMOTES = ['happy', 'laugh', 'love', 'wow', 'cry', 'angry'] as const
 export type Emote = (typeof EMOTES)[number];
 
 /** `idle`: connected, but let the timer run out so often that a bot plays for them until they're back. */
+/** An open room as the list shows it. `host` is a given name. */
+export interface OpenRoom { code: string; host: string; players: number; bots: number; level: Difficulty }
+
 export interface PlayerView { seat: Seat; name: string; outfit: Outfit; here: boolean; idle: boolean }
 export interface RoomView {
   code: string;
   /** Public rooms come from the queue: no host, given names, and they start by themselves. */
   open: 'private' | 'public';
+  /** A private room its host has put on the list of open rooms. */
+  listed: boolean;
+  /** Strangers may be here, so everyone goes by a given name. */
+  given: boolean;
   /** Milliseconds until a public game starts. Null in a public lobby means its game is over. */
   startsIn: number | null;
   phase: 'lobby' | 'playing';
@@ -101,6 +110,7 @@ export function parseClient(raw: unknown): ClientMsg | null {
       };
     }
     case 'table': return isInt(m.bots, 0, 3) && isLevel(m.level) ? { t: 'table', bots: m.bots, level: m.level } : null;
+    case 'list': return typeof m.on === 'boolean' ? { t: 'list', on: m.on } : null;
     case 'roll': return isInt(m.seq, 0, 1e9) ? { t: 'roll', seq: m.seq } : null;
     case 'move': return isInt(m.seq, 0, 1e9) && isInt(m.plane, 0, 3) ? { t: 'move', seq: m.seq, plane: m.plane } : null;
     case 'emote': return EMOTES.includes(m.emote as Emote) ? { t: 'emote', emote: m.emote as Emote } : null;

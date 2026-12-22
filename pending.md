@@ -58,6 +58,16 @@
 - [ ] Real accounts (Google or email sign-in)? The save code covers getting progress back; sign-in needs an outside service and stores personal data
 - [ ] Have the new Chinese texts checked too
 
+## v1.3.0: open rooms, goals and motion (2026-12-23)
+
+- [x] The menu button asks before leaving a game against bots
+- [x] Open rooms: a list to join from, and a switch for the host. New rooms start as friends only
+- [x] Three daily quests and twelve achievements
+- [x] Toys float while they wait; the menu camera drifts slowly
+- [ ] Apply `db/20261223200000_wingmates_progress.sql` **before** merging to `main`: without the new column no wallet can be read
+- [ ] Do the quest and achievement amounts feel right next to shop prices? (`shared/goals.ts`)
+- [ ] Is the floating the right strength, in the menu and from above? (`IDLE` and `CAMERA.drift` in `shared/timing.ts`)
+
 ## Later
 
 - [x] First release target: web (GDD 8.4)

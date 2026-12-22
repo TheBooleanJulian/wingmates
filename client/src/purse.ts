@@ -1,5 +1,7 @@
 // Your Buttons and items. They live on the server; this browser only holds the key to them.
 import type { ItemId, Paid, WalletView } from '../../shared/shop.ts';
+import type { Tally } from '../../shared/goals.ts';
+import type { OpenRoom } from '../../shared/protocol.ts';
 import { isWalletKey } from '../../shared/protocol.ts';
 import { fromSaveCode, toSaveCode } from '../../shared/savecode.ts';
 
@@ -21,6 +23,8 @@ export class Purse {
   key = readKey();
   /** Null until the server has answered. */
   view: WalletView | null = null;
+  /** Called when the view was updated in the background. */
+  changed: () => void = () => {};
 
   private async call<V>(path: string, body?: object): Promise<V | null> {
     try {
@@ -76,13 +80,23 @@ export class Purse {
     void this.call('/api/solo/start', {});
   }
 
-  async soloFinish(place: number): Promise<Paid | 'too-short' | 'enough-today' | null> {
-    const r = await this.call<{ result: Paid | 'too-short' | 'enough-today' }>('/api/solo/finish', { place });
+  /** The rooms anyone may join, or null if they can't be fetched. */
+  rooms(): Promise<OpenRoom[] | null> {
+    return this.call<OpenRoom[]>('/api/rooms');
+  }
+
+  async soloFinish(place: number, tally: Tally): Promise<Paid | 'too-short' | 'enough-today' | null> {
+    const r = await this.call<{ result: Paid | 'too-short' | 'enough-today' }>('/api/solo/finish', { place, tally });
     if (r && typeof r.result === 'object') this.paid(r.result);
     return r?.result ?? null;
   }
 
+  /** The last pay. For tests. */
+  last: Paid | null = null;
+
   paid(p: Paid): void {
+    this.last = p;
+    void this.refresh().then((ok) => { if (ok) this.changed(); }); // for the goals
     if (this.view) this.view = { ...this.view, buttons: p.buttons, firstWinReady: this.view.firstWinReady && !p.firstWin };
   }
 }

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { retry } from './retry.ts';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { IDLE } from '../../shared/timing.ts';
 import type { Seat } from '../../engine/index.ts';
 import type { Hat, Outfit, Plane, Scarf, Wings } from '../../shared/shop.ts';
 import { COLOURS, SCARVES, SLOTS, WINGS } from './roster.ts';
@@ -185,16 +186,22 @@ export class ToyBox {
 }
 
 /** `root` holds position and heading; `body` holds squash, bank and tumble. */
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
 export class Toy {
   readonly root = new THREE.Group();
   readonly body = new THREE.Group();
+  /** Between the two: the slow bobbing of a plane in the air, which never touches where the toy is. */
+  private readonly air = new THREE.Group();
+  private age = Math.random() * 60;
   prop!: THREE.Mesh;
   spin = 0;
   readonly seat: Seat;
 
   constructor(seat: Seat) {
     this.seat = seat;
-    this.root.add(this.body);
+    this.root.add(this.air);
+    this.air.add(this.body);
     this.root.scale.setScalar(TOY_SCALE);
   }
 
@@ -204,7 +211,15 @@ export class Toy {
   }
 
   update(dt: number): void {
-    this.prop.rotation.z += this.spin * dt;
+    this.prop.rotation.z += (still.matches ? this.spin : Math.max(this.spin, IDLE.prop)) * dt;
+    if (still.matches) return this.air.rotation.set(0, 0, 0), void this.air.position.set(0, 0, 0);
+    this.age += dt;
+    this.air.position.y = IDLE.height * (1 + 0.6 * Math.sin(this.age * IDLE.speed));
+    this.air.position.x = IDLE.sway * Math.sin(this.age * IDLE.speed * 0.63);
+    this.air.position.z = IDLE.sway * Math.sin(this.age * IDLE.speed * 0.47 + 2);
+    this.air.rotation.y = IDLE.turn * Math.sin(this.age * IDLE.speed * 0.38);
+    this.air.rotation.z = IDLE.tilt * Math.sin(this.age * IDLE.speed * 0.63 + 1);
+    this.air.rotation.x = IDLE.tilt * 0.6 * Math.sin(this.age * IDLE.speed * 0.81);
   }
 }
 
