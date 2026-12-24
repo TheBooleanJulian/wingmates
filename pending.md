@@ -70,7 +70,8 @@
 
 ## v1.4.0: the shared game shell (2026-12-24)
 
-- [ ] Merging the pull request into `dev` deploys the live site, because Workers Builds still builds `dev`. Merge when ready to release, or point the build at `main` first
+- [x] Merged into `dev` 2026-12-24. That did not change the live site: Workers Builds builds `main` now
+- [ ] Release 1.4.0: apply the progress migration above first, then merge `dev` into `main`
 - [ ] No database change is needed
 - [ ] Try it on a real phone, both ways up, and on an iPhone: notch, sound, and saves after closing the page (only emulated phones were tested)
 - [ ] Have the new Chinese texts checked (`zh-*.ts`, `news.json`, and the shell's own words)
