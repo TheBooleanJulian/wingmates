@@ -44,7 +44,10 @@ async function desktop() {
     await b.ev(`${$} const s = $('.tbj-settings select'); s.value = 'en'; s.dispatchEvent(new Event('change'))`); await press(b, 'Back'); await gone(b, '#tbj-shell dialog');
     // ---- first game: story, choices, tutorial ----
     await press(b, 'Play'); await b.until(`document.querySelector('.tbj-intro img')?.complete`, 'the story'); await sleep(600); await b.shot('shell-story');
-    ok('the story has its pictures', await b.ev(`return document.querySelector('.tbj-intro img').naturalWidth > 1000`)); await press(b, 'Skip'); await screen(b, 'menu');
+    ok('the story has its pictures', await b.ev(`return document.querySelector('.tbj-intro img').naturalWidth > 1000`));
+    const contrast = await b.ev(`const light = (c) => c.match(/[\\d.]+/g).slice(0, 3).map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const [x, y] = [getComputedStyle(document.querySelector('.tbj-caption p')).color, getComputedStyle(document.querySelector('.tbj-caption')).backgroundColor].map(light).sort((a, b) => b - a); return (x + 0.05) / (y + 0.05)`);
+    ok('and words that can be read', contrast >= 4.5, contrast.toFixed(1)); await press(b, 'Skip'); await screen(b, 'menu');
     await key(b, 'Escape'); await screen(b, 'title'); await press(b, 'Play'); await screen(b, 'menu'); ok('Escape goes back from choosing a game', true);
     await b.ev(`wingmates.query.set('seed', '39'); document.querySelector('#start').click()`); await b.until(`document.querySelector('.tbj-coach')`, 'the tutorial'); await press(b, 'Next'); await sleep(200); await b.shot('shell-tutorial');
     const age = await b.ev(`const g = JSON.stringify(wingmates.game.state), t = wingmates.game.movingSince; await new Promise((r) => setTimeout(r, 1500)); return g === JSON.stringify(wingmates.game.state) && t === wingmates.game.movingSince`);
