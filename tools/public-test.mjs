@@ -1,5 +1,5 @@
 // The M4 proof: two browsers meet in public games, earn Buttons, buy something, and see each other wear it.
-//   node tools/public-test.mjs http://127.0.0.1:8787 12     (address, speed; the server needs the same PACE)
+//   node tools/public-test.mjs http://127.0.0.1:8787 12     (address, speed; the server needs PACE at 1 divided by it: --var PACE:0.083)
 // BONUS=CODE1,CODE2 also tries a bonus code in each browser (add rows to wingmates.codes first).
 // Add "once" to stop after one paid game, for a real-speed check of the live site.
 import { browser, sleep } from './browser.mjs';

@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "game": "wingmates",
+  "entries": [
+    {
+      "id": "1.4.0", "type": "release", "version": "1.4.0", "date": "2026-12-24",
+      "title": { "en": "Pause, save and settle in", "zh-Hans": "暂停、存档，慢慢玩", "zh-Hant": "暫停、存檔，慢慢玩" },
+      "changes": [
+        { "kind": "new", "text": { "en": "Games against bots save by themselves. Continue where you stopped, or keep up to three going.", "zh-Hans": "和电脑玩的对局会自动保存。可以接着上次玩，最多同时保留三局。", "zh-Hant": "和電腦玩的對局會自動儲存。可以接著上次玩，最多同時保留三局。" } },
+        { "kind": "new", "text": { "en": "A pause menu, on Esc or the menu button.", "zh-Hans": "新增暂停菜单：按 Esc 或菜单按钮。", "zh-Hant": "新增暫停選單：按 Esc 或選單按鈕。" } },
+        { "kind": "new", "text": { "en": "Settings for volume, graphics, keys, text size and motion.", "zh-Hans": "可以设置音量、画质、按键、文字大小和动画。", "zh-Hant": "可以設定音量、畫質、按鍵、文字大小和動畫。" } },
+        { "kind": "new", "text": { "en": "A short story, a tutorial for your first game, and this news page.", "zh-Hans": "新增小故事、第一局的教学，还有这个消息页。", "zh-Hant": "新增小故事、第一局的教學，還有這個消息頁。" } }
+      ]
+    },
+    {
+      "id": "1.3.0", "type": "release", "version": "1.3.0", "date": "2026-12-23",
+      "title": { "en": "Open rooms and quests", "zh-Hans": "开放房间和任务", "zh-Hant": "開放房間和任務" },
+      "changes": [
+        { "kind": "new", "text": { "en": "Open rooms: join one from the list, or open your own to anyone.", "zh-Hans": "开放房间：从列表加入，或把自己的房间开放给所有人。", "zh-Hant": "開放房間：從列表加入，或把自己的房間開放給所有人。" } },
+        { "kind": "new", "text": { "en": "Three quests a day and twelve achievements.", "zh-Hans": "每天三个任务，还有十二个成就。", "zh-Hant": "每天三個任務，還有十二個成就。" } },
+        { "kind": "improved", "text": { "en": "Toys float while they wait.", "zh-Hans": "玩具等待时会轻轻浮动。", "zh-Hant": "玩具等待時會輕輕浮動。" } }
+      ]
+    },
+    {
+      "id": "1.2.0", "type": "release", "version": "1.2.0", "date": "2026-12-23",
+      "title": { "en": "Emotes, music and save codes", "zh-Hans": "表情、音乐和存档码", "zh-Hant": "表情、音樂和存檔碼" },
+      "changes": [
+        { "kind": "new", "text": { "en": "Six emotes for online games, and background music.", "zh-Hans": "联机对局有六种表情，还有背景音乐。", "zh-Hant": "連線對局有六種表情，還有背景音樂。" } },
+        { "kind": "new", "text": { "en": "A save code brings your Buttons and items to another device.", "zh-Hans": "用存档码把纽扣和物品带到其他设备。", "zh-Hant": "用存檔碼把鈕扣和物品帶到其他裝置。" } },
+        { "kind": "improved", "text": { "en": "The turn clock shows on the player's card, and quick taps no longer skip a move.", "zh-Hans": "回合计时显示在玩家卡片上，连续快点也不会跳过动画。", "zh-Hant": "回合計時顯示在玩家卡片上，連續快點也不會跳過動畫。" } }
+      ]
+    },
+    {
+      "id": "1.1.0", "type": "release", "version": "1.1.0", "date": "2026-12-23",
+      "title": { "en": "Chinese, tables and dice", "zh-Hans": "中文、桌面和骰子", "zh-Hant": "中文、桌面和骰子" },
+      "changes": [
+        { "kind": "new", "text": { "en": "Play in Simplified or Traditional Chinese.", "zh-Hans": "可以用简体或繁体中文玩。", "zh-Hant": "可以用簡體或繁體中文玩。" } },
+        { "kind": "new", "text": { "en": "More tables, dice, wings and planes. Friends' rooms use the host's table.", "zh-Hans": "更多桌面、骰子、机翼和飞机。朋友的房间会使用房主的桌面。", "zh-Hant": "更多桌面、骰子、機翼和飛機。朋友的房間會使用房主的桌面。" } }
+      ]
+    },
+    {
+      "id": "1.0.0", "type": "release", "version": "1.0.0", "date": "2026-12-23",
+      "title": { "en": "Wingmates takes off", "zh-Hans": "Wingmates 起飞", "zh-Hant": "Wingmates 起飛" },
+      "text": { "en": "Aeroplane Chess with plush toys: against bots, with friends or with anyone who's around.", "zh-Hans": "毛绒玩具飞行棋：可以和电脑、朋友或任何人一起玩。", "zh-Hant": "絨毛玩具飛行棋：可以和電腦、朋友或任何人一起玩。" }
+    }
+  ]
+}

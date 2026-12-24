@@ -1,5 +1,5 @@
 // Two separate headless browsers play a whole online game, with a dropped connection and a page reload on the way.
-//   node tools/online-test.mjs http://127.0.0.1:8787 12     (address, speed; the server needs the same PACE)
+//   node tools/online-test.mjs http://127.0.0.1:8787 12     (address, speed; the server needs PACE at 1 divided by it: --var PACE:0.083)
 // Writes screenshots to recordings/ and prints a latency and desync log. Needs Edge (or set BROWSER).
 import { browser, sleep } from './browser.mjs';
 

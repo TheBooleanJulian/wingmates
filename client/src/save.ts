@@ -5,7 +5,9 @@ import { BARE_TABLE, PLAIN, dress, tableFor, type Outfit, type Table } from '../
 import { isLang, preferred, type Lang } from './lang/index.ts';
 
 export interface Save {
-  seat: Seat; opponents: 1 | 2 | 3; level: Difficulty; outfits: Outfit[]; table: Table; name: string; mode: 'solo' | 'online'; sound: Volume; lang: Lang;
+  seat: Seat; opponents: 1 | 2 | 3; level: Difficulty; outfits: Outfit[]; table: Table; name: string; mode: 'solo' | 'online'; lang: Lang;
+  /** From before v1.4.0. Only read, to fill in the sound settings the first time. */
+  sound: Volume;
   /** 2 since the light table became the default; nobody chose the dark one before that. */
   v: 2;
 }

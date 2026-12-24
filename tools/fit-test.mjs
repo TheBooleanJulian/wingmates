@@ -17,7 +17,7 @@ const send = (method, params = {}) => new Promise((r) => { waiting.set(++id, r);
 const ev = async (x) => { const r = await send('Runtime.evaluate', { expression: `(async()=>{${x}})()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description); return r.result?.value; };
 await send('Page.enable'); await send('Emulation.setFocusEmulationEnabled', { enabled: true });
 let bad = 0;
-for (const [w, h] of [[320, 568], [360, 640], [390, 698], [412, 915], [844, 390], [1280, 720]]) {
+for (const [w, h] of [[320, 568], [360, 640], [390, 698], [412, 915], [844, 390], [932, 430], [1280, 720]]) {
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 900 });
   await send('Page.navigate', { url: `${base}/?test&seed=39&lang=${lang}` });
   for (let i = 0; i < 80 && (await ev(`return document.body?.dataset.screen`)) !== 'menu'; i++) await sleep(150);
