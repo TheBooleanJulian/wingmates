@@ -6,7 +6,7 @@ import {
   CATALOGUE, costOf, featured, isGift, owns, priceOf, type ItemId, type Kind, type Outfit, type Paid, type Table, type WalletView,
 } from '../../shared/shop.ts';
 import { COLOURS, SLOTS, nameOf, swatchOf } from './roster.ts';
-import { LANGS, givenName, nameOfItem, speak, w, type Lang, type Who } from './lang/index.ts';
+import { givenName, nameOfItem, speak, w, type Lang, type Who } from './lang/index.ts';
 import type { Save } from './save.ts';
 import { BADGES, QUESTS, questsOn, type BadgeId, type Goal, type Reached } from '../../shared/goals.ts';
 import { EMOTES, parseCode, type Emote, type OpenRoom, type RoomView } from '../../shared/protocol.ts';
@@ -28,7 +28,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
   return n;
 }
 
-export function setScreen(name: 'loading' | 'menu' | 'game'): void {
+export function setScreen(name: 'loading' | 'title' | 'menu' | 'game'): void {
   document.body.dataset.screen = name;
   $('#menu').hidden = name !== 'menu';
   $('#hud').hidden = name !== 'game';
@@ -51,8 +51,8 @@ export interface MenuEvents {
   /** Would switching to another save lose something? */
   worthKeeping(): boolean;
   restore(code: string): Promise<'ok' | 'same' | 'bad' | 'unreachable'>;
-  /** The language changed. */
-  spoken(): void;
+  /** Back to the main menu. */
+  title(): void;
   startLocal(): void;
   /** Enter the next public game. */
   queue(): void;
@@ -123,17 +123,7 @@ export class Menu {
     this.on = on;
     $('#menu h1').innerHTML = wordmark();
     $('#version').textContent = __VERSION__;
-    const lang = $<HTMLSelectElement>('#lang');
-    lang.replaceChildren(...Object.entries(LANGS).map(([k, l]) => el('option', { value: k, textContent: l.own, lang: l.tag })));
-    lang.value = save.lang;
-    lang.onchange = () => {
-      speak(save.lang = lang.value as Lang);
-      this.note();
-      this.shopNote();
-      this.draw();
-      on.spoken();
-    };
-    speak(save.lang);
+    $('#to-title').onclick = () => on.title();
     const name = $<HTMLInputElement>('#name'), code = $<HTMLInputElement>('#code');
     name.value = save.name;
     name.oninput = () => { save.name = name.value; on.changed(); };
@@ -152,6 +142,13 @@ export class Menu {
     $('#new-room').onclick = () => { this.invited = null; this.note(); this.draw(); };
     $('#leave').onclick = () => on.leave();
     $('#invite').onclick = () => void this.invite();
+    this.draw();
+  }
+
+  language(lang: Lang): void {
+    speak(this.save.lang = lang);
+    this.note();
+    this.shopNote();
     this.draw();
   }
 
@@ -346,6 +343,7 @@ export class Menu {
     show('#listed', !!room?.view.listed);
     show('#create', !this.invited);
     show('#leave', !!room);
+    show('#to-title', !room && !this.busy && !TBJShell.bare);
     show('#online', online);
     show('#join', !this.invited);
     show('#new-room', !!this.invited);
@@ -485,6 +483,8 @@ function outcome(state: GameState, plane: number): string {
 export class Hud {
   private me: Seat | null = null;
   private labels: string[] = [];
+  /** What to press for a plane, as shown on its button. */
+  keyOf: (plane: number) => string = (plane) => String(plane + 1);
 
   /** `labels` say who plays each seat: "You", "Ana", "Normal bot". */
   begin(seats: Seat[], me: Seat | null, labels: string[]): void {
@@ -654,7 +654,7 @@ export class Hud {
       const distinct = moves.filter((m, i) => moves.findIndex((o) => own[o] === own[m]) === i);
       this.status(w().pickPlane(state.die!));
       this.actions(...distinct.map((m) => {
-        const b = el('button', {}, outcome(state, m), el('kbd', { textContent: String(m + 1) }));
+        const b = el('button', {}, outcome(state, m), el('kbd', { textContent: this.keyOf(m) }));
         b.setAttribute('aria-label', w().plane(m + 1, outcome(state, m)));
         b.onclick = () => choose(m);
         b.onpointerenter = b.onfocus = () => hover(m);
@@ -698,11 +698,9 @@ export class Hud {
     document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close());
   }
 
-  /** Asks first: a bot takes over online, and a game against bots isn't kept. */
-  confirmLeave(online: boolean, leave: () => void): void {
+  /** Asks first: a bot takes over for good. */
+  confirmLeave(leave: () => void): void {
     const d = $<HTMLDialogElement>('#confirm');
-    show('#leave-online', online);
-    show('#leave-local', !online);
     $('#stay').onclick = () => d.close();
     $('#go').onclick = () => { d.close(); leave(); };
     d.showModal();

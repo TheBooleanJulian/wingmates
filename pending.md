@@ -68,6 +68,16 @@
 - [ ] Do the quest and achievement amounts feel right next to shop prices? (`shared/goals.ts`)
 - [ ] Is the floating the right strength, in the menu and from above? (`IDLE` and `CAMERA.drift` in `shared/timing.ts`)
 
+## v1.4.0: the shared game shell (2026-12-24)
+
+- [x] Merged into `dev` 2026-12-24. That did not change the live site: Workers Builds builds `main` now
+- [ ] Release 1.4.0: apply the progress migration above first, then merge `dev` into `main`
+- [ ] No database change is needed
+- [ ] Try it on a real phone, both ways up, and on an iPhone: notch, sound, and saves after closing the page (only emulated phones were tested)
+- [ ] Have the new Chinese texts checked (`zh-*.ts`, `news.json`, and the shell's own words)
+- [ ] Agree on the characters' natures, marked *proposal* in `docs/characters.md`
+- [ ] Is the story the right one, and are three pictures from the game enough?
+
 ## Later
 
 - [x] First release target: web (GDD 8.4)

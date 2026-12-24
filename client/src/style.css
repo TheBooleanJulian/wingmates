@@ -2,9 +2,20 @@
 :root {
   --paper: #f3ead9; --paper-hi: #fbf6ec; --ink: #45372a; --ink-soft: #6f5d4b; --line: #a58f76;
   --seat: #d8a545; --seat-deep: #9a6f1f; --seat-tint: #efd9a6;
-  --gap: 12px; --edge: max(16px, env(safe-area-inset-left));
+  --gap: 12px; --least: 16px;
+  --left-edge: max(var(--least), env(safe-area-inset-left)); --right-edge: max(var(--least), env(safe-area-inset-right)); --top-edge: max(var(--least), env(safe-area-inset-top)); --bottom-edge: max(var(--least), env(safe-area-inset-bottom));
   color-scheme: only light; /* keep browsers with forced dark mode from recolouring the felt */
 }
+/* The shell (menus, settings, news, pause) in the game's own look. */
+:root:root {
+  --tbj-bg: #3b2618; --tbj-surface: var(--paper); --tbj-raised: var(--paper-hi); --tbj-line: var(--line); --tbj-soft-line: #d9c9ae; --tbj-ink: var(--ink); --tbj-muted: var(--ink-soft);
+  --tbj-accent: var(--ink); --tbj-on-accent: var(--paper-hi); --tbj-accent-ink: var(--ink); --tbj-special: var(--seat); --tbj-on-special: #2c2118; --tbj-danger: #a12c25; --tbj-shade: rgb(40 22 8 / .5);
+  --tbj-radius: 12px; --tbj-display: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; --tbj-font: var(--tbj-display); --tbj-mono: ui-monospace, Consolas, monospace;
+}
+:root:lang(zh-Hans) { --tbj-display: "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", system-ui, sans-serif; }
+:root:lang(zh-Hant) { --tbj-display: "IBM Plex Sans", "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans TC", system-ui, sans-serif; }
+#tbj-shell .tbj-panel { border: 0; border-radius: 22px; padding: 28px 30px 24px; } #tbj-shell .tbj-title { width: 372px; }
+#tbj-shell .tbj-card { border-radius: 18px; padding: 24px 26px; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #5a3c28; }
 body { color: var(--ink); font: 400 15px/1.45 "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -23,11 +34,12 @@ button:active { translate: 0 1px; }
 .primary { background: var(--ink); color: var(--paper-hi); border-color: var(--ink); font-size: 17px; min-height: 52px; }
 .primary:hover { background: #5b4937; }
 
-#menu { position: fixed; left: var(--edge); top: 50%; translate: 0 -50%; width: 392px; max-height: calc(100dvh - 32px); overflow-y: auto; padding: 28px 30px 22px; scrollbar-width: thin; }
+#menu, #controls, #tools, .chip, body > dialog { zoom: var(--tbj-text); } /* the text size setting */
+#menu { position: fixed; left: var(--left-edge); top: 50%; translate: 0 -50%; width: 392px; max-height: calc((100dvh - var(--top-edge) - var(--bottom-edge)) / var(--tbj-text)); overflow-y: auto; padding: 28px 30px 22px; scrollbar-width: thin; }
 #menu h1 { margin: 0; }
 #menu h1 svg { display: block; width: 100%; height: auto; }
 .lede { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 14px; color: var(--ink-soft); } .lede p { margin: 0; }
-#lang { flex: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); background: var(--paper-hi); border: 1.5px solid var(--line); border-radius: 11px; min-height: 40px; padding: 4px 8px; cursor: pointer; }
+#to-title { flex: none; min-height: 40px; font-size: 14px; }
 :lang(zh-Hans) { font-family: "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", system-ui, sans-serif; }
 :lang(zh-Hant) { font-family: "IBM Plex Sans", "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans TC", system-ui, sans-serif; }
 fieldset { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
@@ -88,8 +100,8 @@ kbd { font: 600 12px/1 ui-monospace, Consolas, monospace; padding: 2px 6px; bord
 .chip b { display: block; font-size: 16px; line-height: 1.2; } .chip small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); font-size: 13px; }
 .planes { display: flex; gap: 5px; margin-top: 6px; }
 .planes i { width: 24px; height: 9px; border-radius: 5px; background: #ddcfb8; overflow: hidden; } .planes i::after { content: ""; display: block; height: 100%; width: var(--done); background: var(--seat-deep); transition: width .3s; }
-.chip[data-seat="0"] { left: var(--edge); bottom: 16px; } .chip[data-seat="1"] { left: var(--edge); top: 16px; }
-.chip[data-seat="2"] { right: var(--edge); top: 16px; } .chip[data-seat="3"] { right: var(--edge); bottom: 16px; }
+.chip[data-seat="0"] { left: var(--left-edge); bottom: var(--bottom-edge); } .chip[data-seat="1"] { left: var(--left-edge); top: var(--top-edge); }
+.chip[data-seat="2"] { right: var(--right-edge); top: var(--top-edge); } .chip[data-seat="3"] { right: var(--right-edge); bottom: var(--bottom-edge); }
 /* Time left for whoever everyone is waiting for: a thread along the foot of their card. */
 .chip::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 2px; height: 4px; border-radius: 2px; background: var(--seat-deep); transform: scaleX(var(--left, 0)); transform-origin: left; }
 .chip.late::after { background: #b3372f; }
@@ -99,8 +111,9 @@ kbd { font: 600 12px/1 ui-monospace, Consolas, monospace; padding: 2px 6px; bord
 .chip[data-seat="2"] .bubble, .chip[data-seat="3"] .bubble { right: auto; left: -30px; }
 @keyframes pop { 0% { scale: 0; } 9% { scale: 1.2; } 15%, 88% { scale: 1; opacity: 1; } 100% { scale: .8; opacity: 0; } }
 #idle { position: fixed; top: 50%; left: 50%; translate: -50% -50%; padding: 24px 28px; z-index: 4; text-align: center; } #idle p { margin: 0 0 12px; font-weight: 600; }
-#tools { position: absolute; left: var(--edge); top: 50%; translate: 0 -50%; display: grid; gap: 8px; } #tools button { background: var(--paper); }
-#controls { position: absolute; right: var(--edge); top: 50%; translate: 0 -50%; width: 232px; padding: 22px 20px; }
+#saved { position: absolute; left: calc(var(--left-edge) + 52px * var(--tbj-text)); top: 50%; translate: 0 -50%; margin: 0; padding: 3px 10px; border-radius: 10px; background: var(--paper); font-size: 13px; font-weight: 600; pointer-events: none; } #saved.tbj-bad { color: var(--tbj-danger); }
+#tools { position: absolute; left: var(--left-edge); top: 50%; translate: 0 -50%; display: grid; gap: 8px; } #tools button { background: var(--paper); }
+#controls { position: absolute; right: var(--right-edge); top: 50%; translate: 0 -50%; width: 232px; padding: 22px 20px; }
 #status { margin: 0 0 12px; font-size: 16px; font-weight: 500; min-height: 2.9em; text-wrap: balance; overflow-wrap: anywhere; }
 #actions { display: grid; gap: 8px; min-height: 52px; }
 /* Nothing to press: shrink to a caption so the board stays visible. */
@@ -117,12 +130,13 @@ dialog h2 { margin: 0 0 12px; font-size: 26px; line-height: 1.15; }
 
 /* Upright phones: chips above and below the board, controls along the bottom. */
 @media (max-aspect-ratio: 1/1) {
-  :root { --edge: max(10px, env(safe-area-inset-left)); }
-  #menu { inset: auto 10px max(10px, env(safe-area-inset-bottom)); width: auto; max-width: 520px; margin: auto; translate: 0 0; max-height: 60dvh; padding: 24px 24px 18px; }
+  :root { --least: 10px; }
+  #tbj-shell .tbj-title { width: auto; left: 10px; right: 10px; max-width: 520px; } #tbj-shell .tbj-title h1 svg { width: 72%; }
+  #saved { left: 50%; translate: -50% 0; top: auto; bottom: calc(222px * var(--tbj-text) + env(safe-area-inset-bottom)); }
+  #menu { inset: auto 10px max(10px, env(safe-area-inset-bottom)); width: auto; max-width: 520px; margin: auto; translate: 0 0; max-height: calc(60dvh / var(--tbj-text)); padding: 24px 24px 18px; }
   #menu.dressing h1, #menu.dressing .lede { display: none; }
   #menu h1 svg { width: 72%; } .lede { margin: 4px 0 10px; }
   .chip { width: calc(50% - 16px); max-width: 220px; padding: 7px 11px; }
-  .chip[data-seat="1"], .chip[data-seat="2"] { top: max(10px, env(safe-area-inset-top)); }
   .chip[data-seat="0"], .chip[data-seat="3"] { bottom: calc(148px + env(safe-area-inset-bottom)); }
   .chip .bubble, .chip[data-seat="2"] .bubble, .chip[data-seat="3"] .bubble { left: auto; right: 4px; width: 56px; height: 56px; }
   .planes i { flex: 1; width: auto; }
@@ -136,4 +150,4 @@ dialog h2 { margin: 0 0 12px; font-size: 26px; line-height: 1.15; }
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) { .chip { width: 140px; padding: 6px 10px; } #controls { width: 172px; padding: 12px 14px; } #status { font-size: 14px; min-height: 0; margin-bottom: 6px; }
   #actions { gap: 5px; min-height: 0; } #actions:has(:nth-child(3)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } #actions button { min-height: 40px; padding: 3px; font-size: 12px; line-height: 1.1; justify-content: center; text-align: center; } #actions kbd { display: none; } }
 @media (max-width: 360px) { #menu { padding-inline: 18px; } .options { gap: 4px; } .options label { font-size: 13px; padding-inline: 3px; gap: 4px; } .swatch { width: 10px; height: 10px; } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation-duration: 0s !important; } .bubble { animation: none; } }
+html[data-tbj-motion="reduce"] * { transition: none !important; animation-duration: 0s !important; } html[data-tbj-motion="reduce"] .bubble { animation: none; }

@@ -10,7 +10,7 @@ Checked on 2026-12-23 on a local server and a local Postgres with the live role'
 
 Also checked:
 
-- Credits (M7Cat's idea), AI use, privacy and the source link are in the menu under Credits and privacy
+- Credits (M7Cat's idea), AI use, privacy and the source link are in the main menu under Credits
 - Characters are original and named without reference to existing ones (GDD section 0)
 - A short web search on 2026-12-23 found no game called exactly "Wingmates"; the closest is an app called WingMate Companion. This is not a trademark search
 - Links shared in chats show a title and picture; the game can be added to a phone's home screen

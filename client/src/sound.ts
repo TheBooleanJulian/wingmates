@@ -1,34 +1,45 @@
 // Every sound is made here from tones and noise: no files to load or license. Soft and short, like felt on wood.
 import { Music } from './music.ts';
 
+/** How loud the music and the game's own sounds are; 0 is off. */
+export interface Levels { music: number; effects: number }
 /** Everything, only the game's own sounds, or nothing. */
 export type Volume = 'all' | 'effects' | 'off';
 export const VOLUMES: readonly Volume[] = ['off', 'all', 'effects'];
 export type Sound = 'emote' | 'roll' | 'hop' | 'fly' | 'land' | 'bonk' | 'home' | 'win' | 'turn' | 'tap' | 'buttons';
 
 export class Sounds {
-  /** Chosen by the player. */
-  volume: Volume;
+  /** Chosen by the player, each from 0 to 1. */
+  levels: Levels;
   music: Music | null = null;
   /** How often each sound was asked for while on. For tests. */
   readonly played: Partial<Record<Sound, number>> = {};
   private ctx: AudioContext | null = null;
-  private outlet!: AudioNode;
+  private outlet!: GainNode;
+  private tune!: GainNode;
   private noise!: AudioBuffer;
   private last = new Map<Sound, number>();
 
-  constructor(volume: Volume) {
-    this.volume = volume;
+  constructor(levels: Levels) {
+    this.levels = levels;
     // Browsers only allow sound after a tap or a key.
     for (const e of ['pointerup', 'keydown'] as const) addEventListener(e, () => this.wake());
     document.addEventListener('visibilitychange', () => { if (document.hidden) void this.ctx?.suspend(); else this.wake(); });
   }
 
-  get on(): boolean { return this.volume !== 'off'; }
+  get on(): boolean { return this.levels.music > 0 || this.levels.effects > 0; }
+  get volume(): Volume { return this.levels.music > 0 ? 'all' : this.on ? 'effects' : 'off'; }
 
-  set(volume: Volume): void {
-    this.volume = volume;
+  set(levels: Levels): void {
+    this.levels = levels;
+    this.balance();
     if (this.on) this.wake(); else { this.music?.stop(); void this.ctx?.suspend(); }
+  }
+
+  private balance(): void {
+    if (!this.ctx) return;
+    this.outlet.gain.setTargetAtTime(this.levels.effects, this.ctx.currentTime, 0.02);
+    this.tune.gain.setTargetAtTime(this.levels.music, this.ctx.currentTime, 0.02);
   }
 
   private wake(): void {
@@ -37,9 +48,13 @@ export class Sounds {
       const c = this.ctx = new AudioContext(), volume = c.createGain(), limit = c.createDynamicsCompressor();
       volume.gain.value = 0.55;
       volume.connect(limit).connect(c.destination);
-      this.outlet = volume;
+      this.outlet = c.createGain();
+      this.tune = c.createGain();
+      this.outlet.gain.value = this.levels.effects;
+      this.tune.gain.value = this.levels.music;
+      for (const g of [this.outlet, this.tune]) g.connect(volume);
       this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
-      this.music = new Music(c, volume);
+      this.music = new Music(c, this.tune);
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
@@ -49,7 +64,7 @@ export class Sounds {
 
   /** `ms` is how long the animation takes, for sounds that follow one. */
   play(name: Sound, ms = 0): void {
-    if (!this.on || !this.ctx || this.ctx.state !== 'running') return;
+    if (!this.levels.effects || !this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
     if (now - (this.last.get(name) ?? -1) < 0.05) return; // skipped animations would pile up
     this.last.set(name, now);

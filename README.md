@@ -5,9 +5,19 @@ Idea by M7Cat. Spec: [docs/GDD.md](docs/GDD.md). Rulings the spec left open: [do
 
 **Play:** https://wingmates.thebooleanjulian.dev
 
-**Status:** v1.3.0. On the web. In English, 简体中文 and 繁體中文. Release checks: [docs/release.md](docs/release.md). Open items: [pending.md](pending.md).
+**Status:** v1.4.0. On the web. In English, 简体中文 and 繁體中文. Release checks: [docs/release.md](docs/release.md). Open items: [pending.md](pending.md).
 
 ## Screenshots
+
+![Main menu beside the four plush characters](docs/screenshots/title.jpg)
+
+| Splash | Settings |
+|---|---|
+| ![TheBooleanJulian startup logo with the version](docs/screenshots/splash.jpg) | ![Volume, graphics and controls](docs/screenshots/settings.jpg) |
+| **News** | **Pause** |
+| ![Patch notes, newest first](docs/screenshots/news.jpg) | ![Pause menu over a stopped game](docs/screenshots/pause.jpg) |
+
+![In play on a phone held sideways](docs/screenshots/phone.jpg)
 
 ![Menu with the four plush characters on the board](docs/screenshots/menu.jpg)
 
@@ -25,6 +35,8 @@ Idea by M7Cat. Spec: [docs/GDD.md](docs/GDD.md). Rulings the spec left open: [do
 
 ## What it does
 
+- Main menu, settings (volume, graphics, keys, text size, motion, language), news, pause menu, tutorial and a short story, from the shell all TheBooleanJulian games share: [docs/shell.md](docs/shell.md)
+- Games against bots save by themselves in this browser, up to three at once. Online games can't be paused
 - Join a public game: it starts 20 seconds after the first player arrives, with bots in the empty seats, and everyone gets a made-up name
 - Finished games earn Buttons, spent on hats, scarves, wings, plane parts, dice and tables. Looks only, and other players see them. Private rooms are played on the host's table; in public games everyone sees their own
 - Or pick an open room from the list. Every new room is for friends only until its host opens it to anyone; from then on everybody in it goes by a made-up name
@@ -38,7 +50,7 @@ Idea by M7Cat. Spec: [docs/GDD.md](docs/GDD.md). Rulings the spec left open: [do
 - Full rules with animated moves, jumps, shortcuts and bonks. Click or tap the table to hurry a move along
 - The camera drops to 35 degrees while planes move and returns overhead when the table is still
 - Sound is off until you turn it on
-- Works with mouse, touch or keyboard (Space rolls, 1 to 4 pick a plane), and respects reduced motion
+- Works with mouse, touch or keyboard (Space rolls, 1 to 4 pick a plane, or choose your own keys), and respects reduced motion
 
 ```
 client/   the game: Three.js scene, plush fur, camera, menus, connection
@@ -65,7 +77,8 @@ Needs Node 22+.
 | `node tools/public-test.mjs URL SPEED` | two headless browsers meet in public games, earn Buttons, buy a hat and see each other wear it |
 | `node tools/rooms-test.mjs URL` | a host opens a room, a stranger joins it from the list, and typed names stay hidden |
 | `node tools/online-attack.mjs URL` | tries to cheat, impersonate, flood, guess room codes and get things for free |
-| `node tools/fit-test.mjs URL` | checks that every message, button and the board fit at six screen sizes |
+| `node tools/fit-test.mjs URL` | checks that every message, button and the board fit at seven screen sizes |
+| `node tools/shell-test.mjs URL` | plays through the splash, menus, saves and pause, and takes screenshots |
 | `node tools/db-local.mjs` | a local Postgres for the server and tests (set `PG_BIN`; `stop` ends it) |
 | `node tools/outage-test.mjs` | stops the local database during a game and checks the player is still paid |
 | `npm test` | all tests; set `TEST_DATABASE_URL` to include the database ones |

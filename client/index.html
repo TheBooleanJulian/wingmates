@@ -19,15 +19,19 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 16 16'%3E%3Crect x='-8' y='-8' width='16' height='16' rx='4' fill='%23d8a545'/%3E%3Cpath d='M0-6C1-6 1-4 1-2L6 2V3.5L1 2 .7 4.5 2 6H-2L-.7 4.5-1 2-6 3.5V2L-1-2C-1-4-1-6 0-6Z' fill='%23f3ead9'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/shell/tbj-shell.css">
 <link rel="stylesheet" href="./src/style.css">
 </head>
 <body data-screen="loading">
+<!-- The splash starts here, before the game loads. Both files come from thebooleanjulian-games; see docs/shell.md. -->
+<script src="/shell/tbj-splash.js"></script>
+<script src="/shell/tbj-shell.js" data-game="wingmates" data-version="%VERSION%" data-sound="off" data-skip="test auto"></script>
 <canvas id="view" aria-hidden="true"></canvas>
 <p id="loading" role="status" data-t="loading">Setting the table…</p>
 
 <main id="menu" class="patch" hidden>
   <h1 aria-label="Wingmates"></h1>
-  <div class="lede"><p data-t="lede">Aeroplane Chess with plush toys.</p><select id="lang" aria-label="Language" data-t-label="language"></select></div>
+  <div class="lede"><p data-t="lede">Aeroplane Chess with plush toys.</p><button id="to-title" data-t="toTitle">Main menu</button></div>
   <div id="purse" class="row">
     <p id="balance" class="buttons" aria-live="polite"></p>
     <button id="dress">Dress up</button>
@@ -85,7 +89,7 @@
       <li>Bring all four planes to the centre. You need the exact number, or you bounce back.</li>
     </ul>
     <p data-t="earning">Every finished game earns Buttons: 100, 60, 40 or 25 by place, half that against bots only, and 100 extra for your first win of the day. Daily quests and achievements pay extra. Spend them on clothes, planes, dice and tables.</p>
-    <p data-t="keys">Keys: <kbd>Space</kbd> rolls, <kbd>1</kbd> to <kbd>4</kbd> pick a plane. Click or tap the table to hurry a move along.</p>
+    <p data-t="keys">Click or tap the table to hurry a move along. The keys are under Settings, where you can change them.</p>
   </details>
   <details id="save">
     <summary data-t="save">Save your progress</summary>
@@ -95,13 +99,13 @@
     <form id="restore" class="row"><input id="old-code" aria-label="Save code" data-t-label="saveCode" placeholder="Save code" data-t-placeholder="saveCode" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false"><button data-t="restore">Load</button></form>
     <p id="save-note" role="status" hidden></p>
   </details>
-  <details>
-    <summary data-t="credits">Credits and privacy</summary>
+  <!-- Shown by the shell, under Credits. -->
+  <div id="credits-text" hidden>
     <p data-t="madeBy">Idea by M7Cat. Built by TheBooleanJulian. The rules are the traditional Aeroplane Chess (飞行棋).</p>
     <p data-t="ai">Made with AI: the characters, board, 3D models, sounds, music, code and Chinese translation were made with Claude, an AI model, directed and checked by people.</p>
-    <p data-t="privacy">No account, ads or tracking. Your browser keeps your settings and a random key to your Buttons; clear its data and they're gone, unless you kept your save code. The server keeps your Buttons, items and quest progress under that key, without your name. Online, other players see your character, name and emotes.</p>
+    <p data-t="privacy">No account, ads or tracking. Your browser keeps your settings, saved games and a random key to your Buttons; clear its data and they're gone, unless you kept your save code. The server keeps your Buttons, items and quest progress under that key, without your name. Online, other players see your character, name and emotes.</p>
     <p data-t="source"><a href="https://github.com/TheBooleanJulian/wingmates" target="_blank" rel="noopener">Source code</a> (AGPLv3), using <a href="https://threejs.org" target="_blank" rel="noopener">Three.js</a> (MIT).</p>
-  </details>
+  </div>
   </div>
   <footer><span id="version"></span><span data-t="idea">Idea by M7Cat</span><span>Built by TheBooleanJulian</span></footer>
 </main>
@@ -112,6 +116,7 @@
     <button id="quit" class="icon" aria-label="Menu" data-t-label="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.5h14M5 12h14M5 16.5h14"/></svg></button>
     <button class="icon sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor"/><path class="waves" d="M15 9a4.2 4.2 0 0 1 0 6M17.5 6.5a8 8 0 0 1 0 11"/><path class="note" d="M16 16.500V6.500l5-1.500v9.500M16 16.500a1.600 1.400 0 1 1-1.600-1.400 1.600 1.400 0 0 1 1.600 1.400ZM21 14.500a1.600 1.400 0 1 1-1.600-1.400 1.600 1.400 0 0 1 1.600 1.400Z"/><path class="cross" d="m15.5 9.5 5 5m0-5-5 5"/></svg></button>
   </div>
+  <p id="saved" role="status"></p>
   <div id="emotes" class="patch" hidden></div>
   <section id="controls" class="patch">
     <p id="status" role="status"></p>
@@ -129,8 +134,7 @@
 </dialog>
 <dialog id="confirm" class="patch">
   <h2 data-t="leaveTitle">Leave this game?</h2>
-  <p id="leave-online" data-t="leaveText">A bot takes over your planes, and you can't come back to this game.</p>
-  <p id="leave-local" data-t="leaveLocal">This game isn't saved. Next time you start a new one.</p>
+  <p data-t="leaveText">A bot takes over your planes, and you can't come back to this game.</p>
   <div class="row"><button id="stay" class="primary" data-t="stay">Keep playing</button><button id="go" data-t="go">Leave</button></div>
 </dialog>
 <dialog id="results" class="patch">

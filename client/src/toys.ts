@@ -1,4 +1,5 @@
 // Loads the plush models and builds toys: a character sitting in a felt plane, with real-time fur.
+import { still } from './motion.ts';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { retry } from './retry.ts';
@@ -186,7 +187,6 @@ export class ToyBox {
 }
 
 /** `root` holds position and heading; `body` holds squash, bank and tumble. */
-const still = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class Toy {
   readonly root = new THREE.Group();
