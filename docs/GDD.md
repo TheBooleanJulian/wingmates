@@ -74,7 +74,7 @@ No chat (emotes only, stretch), no ranked ladder, no real-money IAP, no native a
 
 ## 8. Open decisions for Julian + M7Cat
 
-1. Character originals: species/names/colours for the two couples (needed before M1 gate).
+1. Character originals: species/names/colours for the two couples (needed before M1 gate). Settled: see [characters.md](characters.md).
 2. Plush-as-plane vs plush-riding-plane.
 3. Title (must not reference Peach/Goma/Bubu/Dudu).
 4. Public release target first: web, itch.io, or family-only.

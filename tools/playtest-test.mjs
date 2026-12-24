@@ -59,15 +59,16 @@ try {
     m.startsAt = 0.1; m.outlet.gain.value = 1; m.fill(97);
     const d = (await c.startRendering()).getChannelData(0); let peak = 0, sum = 0, quiet = 0, longest = 0;
     for (let i = 0; i < 22050 * 90; i += 1) { const v = Math.abs(d[i]); peak = Math.max(peak, v); sum += v * v; if (v > 0.002) quiet = 0; else longest = Math.max(longest, ++quiet); }
-    const volumes = [wingmates.save.sound]; for (let i = 0; i < 2; i++) { document.querySelector('#hud .sound').click(); volumes.push(wingmates.save.sound); }
+    const volumes = [wingmates.sounds.volume]; for (let i = 0; i < 2; i++) { document.querySelector('#hud .sound').click(); volumes.push(wingmates.sounds.volume); }
     return { peak, rms: Math.sqrt(sum / 22050 / 90), gap: longest / 22050, volumes };`);
   ok('the music plays, softly and without holes', music && music.peak < 0.7 && music.rms > 0.01 && music.gap < 0.6, JSON.stringify(music));
-  ok('the sound button goes from everything to effects to off', music?.volumes.join() === 'all,effects,off');
+  ok('the sound button turns everything off and on', music?.volumes.join() === 'all,off,all');
 
   // ---- emotes and the idle takeover in a room ----
-  await ana.ev(`document.querySelector('#quit').click(); const asked = document.querySelector('#confirm').open && !document.querySelector('#leave-local').hidden && document.body.dataset.screen === 'game'; document.querySelector('#stay').click(); if (!asked || document.body.dataset.screen !== 'game') throw new Error('left without asking'); document.querySelector('#quit').click(); document.querySelector('#go').click(); document.querySelector('#pick-mode input[value=online]').click(); document.querySelector('#create').click()`);
+  const inPause = (b, text) => b.ev(`const x = [...document.querySelectorAll('.tbj-pause button')].find((e) => e.textContent === ${JSON.stringify(text)}); if (!x) throw new Error('no ' + ${JSON.stringify(text)}); x.click()`);
+  await ana.ev(`document.querySelector('#quit').click()`); await inPause(ana, 'Quit to menu'); await ana.until(`document.body.dataset.screen === 'menu'`, 'the menu');
+  await ana.ev(`document.querySelector('#pick-mode input[value=online]').click(); document.querySelector('#create').click()`);
   await ana.until(`document.querySelector('#room-code').textContent.length === 6 && !document.querySelector('#room').hidden`, 'a room');
-  ok('leaving a bot game asks first', true);
   await ben.open(`/?test&lang=en&room=${await ana.ev(`return document.querySelector('#room-code').textContent`)}`);
   await ben.until(`document.body?.dataset.screen === 'menu' && window.wingmates?.purse.view`, 'the invite');
   await ben.ev(`wingmates.save.seat = 2; document.querySelector('#start').click()`);
@@ -81,7 +82,13 @@ try {
   ok('both see the emote on the right card', true);
   await ben.until(`document.querySelector('.chip.active').dataset.left`, 'the turn clock');
   ok('the time left shows on the card of whoever is awaited', true);
+  // The pause menu never stops a game with other people in it.
+  await ana.ev(`window.__at = wingmates.net.seq; document.querySelector('#quit').click()`);
+  ok('online, the pause menu says the game carries on, and offers no restart', await ana.ev(`const p = document.querySelector('.tbj-pause'); return /carries on/.test(p.textContent) && !/Restart/.test(p.textContent)`));
+  await inPause(ana, 'Quit to menu'); await ana.until(`document.querySelector('#confirm').open`, 'the question'); await ana.ev(`document.querySelector('#stay').click(); document.querySelector('#quit').click()`);
+  ok('leaving an online game asks first', await ana.ev(`return document.body.dataset.screen === 'game' && !!wingmates.net`));
   await Promise.all([ana, ben].map((b) => b.until(`!document.querySelector('#idle').hidden`, 'the takeover', 200_000)));
+  ok('and it did carry on behind the menu', await ana.ev(`return !!document.querySelector('.tbj-pause[open]') && wingmates.net.seq > __at`)); await inPause(ana, 'Resume');
   await ben.shot('idle');
   ok('after two missed turns a bot plays and offers the way back', true);
   await ben.ev(`document.querySelector('#back-in').click()`);

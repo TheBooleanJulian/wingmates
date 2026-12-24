@@ -55,6 +55,12 @@ export interface Words {
   youWin: string; wins(name: string): string; result(toy: string, player: string): string; homeCount(n: number): string;
   playAgain: string; menu: string; another: string; backToRoom: string; leave: string;
   no3d: string;
+  controls: { roll: string; plane(n: number): string };
+  /** A game kept on this device: who you are and against how many bots, then how far along it is. */
+  savedGame(toy: string, bots: number, level: string): string; savedHome(n: number): string;
+  wallet: string; walletNote: string; rooms: string; roomsNote: string;
+  coach: [title: string, text: string][];
+  story: [string, string, string];
   /** Words of the names strangers are given; null leaves them as they are. */
   given: Record<string, string> | null;
 }
@@ -138,6 +144,21 @@ export const en: Words = {
   youWin: 'You win!', wins: (name) => `${name} wins!`, result: (toy, player) => `${toy} (${player})`, homeCount: (n) => `${n} of 4 home`,
   playAgain: 'Play again', menu: 'Menu', another: 'Find another game', backToRoom: 'Back to the room', leave: 'Leave',
   no3d: 'The 3D table could not start. Try a current Chrome, Edge, Safari or Firefox with hardware acceleration on.',
+  controls: { roll: 'Roll the die', plane: (n) => `Pick plane ${n}` },
+  savedGame: (toy, bots, level) => `${toy} against ${bots} ${level.toLowerCase()} ${bots > 1 ? 'bots' : 'bot'}`, savedHome: (n) => `${n} of 4 home`,
+  wallet: 'Buttons and items', walletNote: 'Kept on the game server, under a random key in this browser. Copy your save code in the Play menu to get them back on another device.',
+  rooms: 'Online games', roomsNote: 'A running game is kept on the game server. Continue brings you back to it from this browser.',
+  coach: [
+    ['Bring four planes home', 'First to land all four in the centre wins. You need the exact number at the end, or you bounce back.'],
+    ['Roll here', 'A 6 launches a plane and earns another roll. Three in a row loses the turn.'],
+    ['Watch the colours', 'Land on your own colour to jump ahead, or on your plane symbol for the shortcut. Land on other toys to bonk them back.'],
+    ['Need a break?', 'This button pauses the game. Games against bots save by themselves.'],
+  ],
+  story: [
+    'On a rainy afternoon, four plush toys found a box of little wooden planes.',
+    'Butter, Kaya, Taro and Lychee each picked a colour, and a corner of the board for a hangar.',
+    'One rule: first to bring all four planes home wins. Bonking is allowed.',
+  ],
   given: null,
 };
 

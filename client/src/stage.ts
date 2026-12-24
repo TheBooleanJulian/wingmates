@@ -9,14 +9,15 @@ import { COLOURS, DICE, PAPER, TABLES, type DieLook } from './roster.ts';
 import { texture } from './patterns.ts';
 import { CAMERA } from '../../shared/timing.ts';
 import { retry } from './retry.ts';
+import { still } from './motion.ts';
 
 /** Board point (y up the board) to world space (y up off the table). */
 export const world = (p: Point, y = 0) => new THREE.Vector3(p.x, y, -p.y);
 
 const HALF = layout.half;
 const rad = THREE.MathUtils.degToRad;
-const still = matchMedia('(prefers-reduced-motion: reduce)');
 
+export type Quality = 'auto' | 'high' | 'medium' | 'low';
 export type View = 'menu' | 'over' | 'low';
 
 export class Stage {
@@ -42,6 +43,9 @@ export class Stage {
   private haze = new THREE.Fog('#6b4a33');
   private pixelRatio = Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.5 : 2);
   private slow = 0;
+  /** Automatic starts high and drops when the device can't keep up. */
+  private quality: Quality = 'auto';
+  private readonly sun: THREE.DirectionalLight;
 
   constructor(canvas: HTMLCanvasElement) {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -56,7 +60,7 @@ export class Stage {
     this.scene.background = new THREE.Color('#6b4a33');
     this.scene.fog = this.haze;
 
-    const sun = new THREE.DirectionalLight('#ffe9d2', 2.05);
+    const sun = this.sun = new THREE.DirectionalLight('#ffe9d2', 2.05);
     sun.position.set(-11, 17, 7);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -121,6 +125,22 @@ export class Stage {
     (this.scene.background as THREE.Color).set(haze);
   }
 
+  setQuality(quality: Quality): void {
+    if (quality === this.quality) return;
+    this.quality = quality;
+    const most = matchMedia('(pointer: coarse)').matches ? 1.5 : 2, shadow = quality === 'medium' ? 1024 : 2048;
+    this.pixelRatio = Math.min(devicePixelRatio, { auto: most, high: 2, medium: 1.25, low: 0.85 }[quality]);
+    this.slow = 0;
+    this.sun.castShadow = quality !== 'low';
+    if (this.sun.shadow.mapSize.x !== shadow) {
+      this.sun.shadow.mapSize.set(shadow, shadow);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null; // made again at the new size
+    }
+    this.renderer.setPixelRatio(this.pixelRatio);
+    this.resize();
+  }
+
   private resize(): void {
     const { innerWidth: w, innerHeight: h } = window;
     this.renderer.setSize(w, h, false);
@@ -163,7 +183,7 @@ export class Stage {
     this.renderer.render(this.scene, this.camera);
     // Drop resolution once if the device clearly can't keep up.
     this.slow = dt > 0.03 && dt < 0.25 ? this.slow + 1 : Math.max(0, this.slow - 2);
-    if (this.slow > 90 && this.pixelRatio > 1) {
+    if (this.quality === 'auto' && this.slow > 90 && this.pixelRatio > 1) {
       this.pixelRatio = Math.max(1, this.pixelRatio - 0.5);
       this.renderer.setPixelRatio(this.pixelRatio);
       this.resize();

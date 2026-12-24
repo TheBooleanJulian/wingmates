@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  applyMove, chooseMove, createGame, legalMoves, nextDie, seedRng, stepPoint, type GameState, type Seat,
+  HOME, applyMove, chooseMove, createGame, legalMoves, nextDie, seedRng, stepPoint, type GameState, type Seat,
 } from '../../engine/index.ts';
 import { parseCode, type RoomView } from '../../shared/protocol.ts';
 import { ONLINE, T } from '../../shared/timing.ts';
@@ -10,32 +10,70 @@ import { Director, type Decision } from './director.ts';
 import { Net, savedRoom } from './net.ts';
 import { BARE_TABLE, CATALOGUE, dress, owns, type Outfit, type Paid, type Table } from '../../shared/shop.ts';
 import { Purse } from './purse.ts';
-import { Sounds, VOLUMES } from './sound.ts';
+import { Sounds } from './sound.ts';
 import { load, store } from './save.ts';
 import { Die, Stage, world } from './stage.ts';
 import { ToyBox, type Toy } from './toys.ts';
 import { Hud, Menu, fail, nameIn, payText, setScreen } from './ui.ts';
-import { isLang, w } from './lang/index.ts';
+import { LANGS, isLang, speak, w, type Lang, type Words } from './lang/index.ts';
+import { isLocalGame, paidGame, type LocalGame } from './localgame.ts';
+import { still } from './motion.ts';
+import { wordmark } from './wordmark.ts';
 
 // Test hooks: ?auto plays your seat with a bot, ?speed=20 hurries, ?seed=39 fixes the dice (local games only).
 const query = new URLSearchParams(location.search);
 const auto = query.has('auto');
 const newSeed = () => (query.has('seed') ? Number(query.get('seed')) >>> 0 : crypto.getRandomValues(new Uint32Array(1))[0]!);
 
-const still = matchMedia('(prefers-reduced-motion: reduce)');
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const base = import.meta.env.BASE_URL;
+
+let shell: TBJShellInstance<LocalGame>;
 
 async function boot(): Promise<void> {
   const save = load(), asked = query.get('lang'); // ?lang=zh-Hant opens the game in that language
   if (isLang(asked)) save.lang = asked;
-  const stage = new Stage(canvas), box = new ToyBox(), clock = new Clock(), hud = new Hud(), purse = new Purse(), sounds = new Sounds(save.sound);
+  speak(save.lang);
+  const [version, hash] = __VERSION__.slice(1, -1).split(' (');
+  // Main menu, settings, news, pause, saves, tutorial and credits: the same in every TBJ game. See docs/shell.md.
+  shell = TBJShell.create<LocalGame>({
+    id: 'wingmates', title: 'Wingmates', version: version!, ...(hash ? { hash } : {}), logo: wordmark, tagline: () => document.querySelector('.lede p')!.textContent!, panelClass: 'patch',
+    lang: save.lang, languages: Object.entries(LANGS).map(([k, l]) => [k, l.own]), onLanguage: (lang) => { menu.language(lang as Lang); store(save); drawRejoin(); showSound(); },
+    defaults: { muted: save.sound === 'off', music: save.sound === 'effects' ? 0 : 100, master: 100, sfx: 100 }, // silent until asked, like before
+    news: `${base}news.json`, repo: 'TheBooleanJulian/wingmates',
+    controls: () => [{ id: 'roll', label: w().controls.roll, keys: ['Space'] }, ...[1, 2, 3, 4].map((n) => ({ id: `plane${n}`, label: w().controls.plane(n), keys: [`Digit${n}`, `Numpad${n}`] }))],
+    onMenu: () => { clearTable(); setScreen('title'); },
+    play: () => toMenu(),
+    continue: () => {
+      const room = savedRoom(), last = shell.saves.latest();
+      if (room) return { label: w().goBack(room.code), run: () => { toMenu(); join(room.code); } };
+      return last && { label: (last.summary.title as Record<Lang, string>)[save.lang], run: () => void startLocal(last.slot, last.data) };
+    },
+    pause: {
+      can: () => !!game, live: () => !!net, stop: () => { paused = true; }, go: () => { paused = false; },
+      restart: () => void startLocal(slot),
+      quit: () => { if (net) hud.confirmLeave(quitRoom); else toTitle(); },
+    },
+    saves: {
+      slots: 3, valid: isLocalGame, load: (n, data) => void startLocal(n, data), indicator: document.querySelector<HTMLElement>('#saved')!,
+      places: () => [{ name: w().wallet, where: purse.view ? 'cloud' : 'offline', note: w().walletNote }, { name: w().rooms, where: 'cloud', note: w().roomsNote }],
+    },
+    tutorial: () => ['', '#controls', '', '#tools'].map((target, i) => ({ title: w().coach[i]![0], text: w().coach[i]![1], target })),
+    intro: () => w().story.map((text, i) => ({ text, image: `${base}story/${i + 1}.jpg` })),
+    credits: () => [...document.querySelector('#credits-text')!.children].map((e) => e.cloneNode(true)),
+  });
+  THREE.DefaultLoadingManager.onProgress = (_, done, all) => shell.progress(done / all);
+  const stage = new Stage(canvas), box = new ToyBox(), clock = new Clock(), hud = new Hud(), purse = new Purse(), sounds = new Sounds({ music: 0, effects: 0 });
   const speed = Number(query.get('speed')) || 1;
   clock.speed = speed;
   await Promise.all([stage.load(base), box.load(`${base}toys.glb`)]);
 
   let game: Director | null = null;
   let net: Net | null = null;
+  /** A game against bots stands still while the pause menu or the tutorial is open. */
+  let paused = false;
+  /** Where the game against bots on the table is saved; 0 while it isn't. */
+  let slot = 0;
   let room: { view: RoomView; you: Seat } | null = null;
   /** What a tap on the table means right now. */
   let onTap: ((x: number, y: number) => void) | null = null;
@@ -96,7 +134,7 @@ async function boot(): Promise<void> {
   };
 
   const left = savedRoom();
-  const drawRejoin = () => { if (left) document.querySelector('#rejoin')!.textContent = w().goBack(left.code); };
+  const drawRejoin = (): void => { if (left) document.querySelector('#rejoin')!.textContent = w().goBack(left.code); };
   const menu = new Menu(save, {
     changed: () => {
       store(save);
@@ -126,7 +164,7 @@ async function boot(): Promise<void> {
       if (result === 'ok') settleIn();
       return result;
     },
-    spoken: () => { store(save); drawRejoin(); hud.sound(save.sound, toggleSound); },
+    title: () => toTitle(),
     startLocal: () => void startLocal(),
     queue: () => join({ queue: true }),
     join: (code) => join(code),
@@ -144,7 +182,8 @@ async function boot(): Promise<void> {
     if (!game) showLineup();
   };
   purse.changed = () => menu.setWallet(purse.view);
-  const toMenu = () => {
+  /** Puts the game away and lines up the toys. */
+  const clearTable = () => {
     game?.stop();
     game = null;
     clock.clear();
@@ -162,17 +201,31 @@ async function boot(): Promise<void> {
       const hit = nearest(lineup.flatMap((toy, i) => (toy ? [{ i, toy }] : [])), x, y, 0.7);
       if (hit !== null && hit !== save.seat) menu.pick(hit as Seat);
     };
+  };
+  /** Choosing a game: bots, a room, or anyone. */
+  const toMenu = () => {
+    shell.hideMenu();
+    clearTable();
     setScreen('menu');
   };
+  const toTitle = () => { if (shell.bare) toMenu(); else shell.menu(); };
+  const quitRoom = () => { leaveRoom(); toTitle(); };
   const toggleSound = () => {
-    sounds.set(save.sound = VOLUMES[(VOLUMES.indexOf(save.sound) + 1) % VOLUMES.length]!);
-    store(save);
-    hud.sound(save.sound, toggleSound);
+    shell.set(shell.settings.muted || sounds.on ? { muted: !shell.settings.muted } : { master: 100 });
     setTimeout(() => sounds.play('home'), 60); // once the browser has let audio start
   };
-  hud.sound(save.sound, toggleSound);
+  const showSound = (): void => hud.sound(sounds.volume, toggleSound);
+  const useSettings = () => {
+    sounds.set({ music: shell.level('music'), effects: shell.level('sfx') });
+    showSound();
+    stage.setQuality(shell.settings.quality);
+    hud.keyOf = (plane) => shell.keyName(`plane${plane + 1}`);
+    if (game) stage.gap = hud.gap();
+  };
+  shell.onChange(useSettings);
+  useSettings();
   document.addEventListener('click', (e) => { if ((e.target as Element).closest('button:not(.sound), label')) sounds.play('tap'); });
-  hud.onQuit(() => hud.confirmLeave(!!net, net ? leaveRoom : toMenu));
+  hud.onQuit(() => shell.pause());
 
   // ---- asking the player ----
   /** Hurries the move on the table. Taps that are part of a flurry, or left over from pressing Roll, don't count. */
@@ -231,19 +284,20 @@ async function boot(): Promise<void> {
   let done = tallies();
 
   /** Sets the table and plays a game to the end; null if it was stopped. */
-  async function play(state: GameState, outfits: Outfit[], table: Table, me: Seat | null, labels: string[], decide: (g: Director) => Promise<Decision>): Promise<GameState | null> {
+  async function play(state: GameState, outfits: Outfit[], table: Table, me: Seat | null, labels: string[], decide: (g: Director) => Promise<Decision>, soFar = tallies()): Promise<GameState | null> {
     game?.stop();
     clock.clear();
     clock.rush = false;
     menu.wardrobe(false);
     clearLineup();
     stage.setTable(table);
+    shell.hideMenu();
     hud.closeDialogs();
     hud.paid('');
     hud.begin(state.seats, me, labels);
     setScreen('game');
     stage.gap = hud.gap();
-    done = tallies();
+    done = soFar;
     onHover = null;
     onTap = skip;
     const g: Director = new Director(stage, clock, box, {
@@ -265,19 +319,36 @@ async function boot(): Promise<void> {
   // ---- on this device, against bots ----
   const opponents = (seat: Seat, n: number): Seat[] => (n === 1 ? [2] : n === 2 ? [1, 2] : [1, 2, 3]).map((d) => ((seat + d) % 4) as Seat);
 
-  async function startLocal(): Promise<void> {
+  /** Plays a new game, or one saved earlier, and keeps it in `into` as it goes. */
+  async function startLocal(into = 0, saved?: LocalGame): Promise<void> {
+    const keep = into || (shell.bare ? 0 : await shell.saves.free());
+    if (keep === null) return; // every slot is full, and none may go
     const seats = [save.seat, ...opponents(save.seat, save.opponents)].sort();
-    const me = auto ? null : save.seat, seed = newSeed();
+    const me = saved ? saved.me : auto ? null : save.seat, seed = newSeed(), id = saved?.id ?? seed, level = saved?.level ?? save.level, table = saved?.table ?? save.table;
     const any = (kind: keyof Outfit, n: number) => { const all = Object.keys(CATALOGUE[kind]); return all[n % all.length]; };
-    const outfits: Outfit[] = save.outfits.map((o, i) => (i === save.seat ? o : dress({ hat: any('hat', seed + i * 3), scarf: any('scarf', (seed >>> 5) + i), wings: any('wings', (seed >>> 3) + i), plane: any('plane', (seed >>> 7) + i), die: any('die', (seed >>> 9) + i * 3) }, 'everything')));
-    purse.soloStart();
-    const labels = [0, 1, 2, 3].map((s) => (s === me ? w().you : w().bot(w().levels[save.level])));
-    let dice = seedRng(seed), mind = seedRng(seed ^ 0x5bd1e995);
+    const outfits: Outfit[] = saved ? saved.outfits.map((o) => dress(o, 'everything')) : save.outfits.map((o, i) => (i === save.seat ? o : dress({ hat: any('hat', seed + i * 3), scarf: any('scarf', (seed >>> 5) + i), wings: any('wings', (seed >>> 3) + i), plane: any('plane', (seed >>> 7) + i), die: any('die', (seed >>> 9) + i * 3) }, 'everything')));
+    if (paidGame.get() !== id) { purse.soloStart(); paidGame.set(id); }
+    const labels = [0, 1, 2, 3].map((s) => (s === me ? w().you : w().bot(w().levels[level])));
+    let dice = saved?.dice ?? seedRng(seed), mind = saved?.mind ?? seedRng(seed ^ 0x5bd1e995);
+    let taught = shell.bare;
 
-    const end = await play(createGame(seats, {}, seats[seed % seats.length]), outfits, save.table, me, labels, async (g) => {
+    slot = keep;
+    const end = await play(saved?.state ?? createGame(seats, {}, seats[seed % seats.length]), outfits, table, me, labels, async (g) => {
+      if (keep && me !== null) {
+        const bots = g.state.seats.length - 1, home = g.state.planes[me]!.filter((p) => p === HOME).length, each = (say: (l: Words) => string) => Object.fromEntries(Object.entries(LANGS).map(([k, l]) => [k, say(l)])) as { en: string };
+        shell.saves.write(keep, { id, state: g.state, dice, mind, me, level, outfits, table, done }, { title: each((l) => l.savedGame(l.toys[me], bots, l.levels[level])), detail: each((l) => l.savedHome(home)) });
+      }
       const mine = g.state.turn === me;
       if (g.state.phase === 'roll') {
-        if (mine) await askRoll(g); else await clock.wait(T.botPause);
+        if (mine) {
+          const rolled = askRoll(g);
+          if (!taught) { // your first turn ever
+            taught = paused = true;
+            await shell.coach();
+            paused = false;
+          }
+          await rolled;
+        } else await clock.wait(T.botPause);
         let value: number;
         [value, dice] = nextDie(dice);
         return { roll: value };
@@ -285,14 +356,17 @@ async function boot(): Promise<void> {
       const moves = legalMoves(g.state, g.state.die!);
       let plane = moves[0]!;
       if (!mine) {
-        [plane, mind] = chooseMove(g.state, save.level, mind);
+        [plane, mind] = chooseMove(g.state, level, mind);
         await clock.wait(T.botPause);
       } else if (moves.length > 1) plane = await askMove(g, moves);
       else await clock.wait(T.onlyMovePause);
       return { plane };
-    });
+    }, saved?.done.map((t) => ({ ...newTally(), ...t })));
     if (!end) return;
-    hud.results(end, { label: w().playAgain, go: () => void startLocal() }, { label: w().menu, go: toMenu }, toMenu);
+    slot = 0;
+    paidGame.set(null);
+    if (keep) shell.saves.remove(keep);
+    hud.results(end, { label: w().playAgain, go: () => void startLocal() }, { label: w().menu, go: toTitle }, toTitle);
     const played = game, paid = me === null ? null : await purse.soloFinish(end.placements.indexOf(me) + 1, done[me] ?? newTally());
     if (game === played) showPay(paid);
   }
@@ -399,7 +473,7 @@ async function boot(): Promise<void> {
     const end = await playing;
     if (!end || net !== n) return;
     hud.idle(null);
-    if (room?.view.open === 'public') hud.results(end, { label: w().another, go: () => { leaveRoom(); join({ queue: true }); } }, { label: w().menu, go: leaveRoom }, leaveRoom);
+    if (room?.view.open === 'public') hud.results(end, { label: w().another, go: () => { leaveRoom(); join({ queue: true }); } }, { label: w().menu, go: quitRoom }, quitRoom);
     else hud.results(end, { label: w().backToRoom, go: toMenu }, { label: w().leave, go: leaveRoom }, toMenu);
     if (owedNews) showPay(owedNews);
     owedNews = null;
@@ -410,10 +484,13 @@ async function boot(): Promise<void> {
   canvas.addEventListener('pointerup', (e) => onTap?.(e.clientX, e.clientY));
   canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') onHover?.(e.clientX, e.clientY); });
   addEventListener('keydown', (e) => {
-    if (e.repeat || !game || document.querySelector('dialog[open]')) return;
-    const onButton = e.target instanceof HTMLButtonElement;
-    if (e.code === 'Space' && !onButton) { e.preventDefault(); roll(); }
-    if (/^[1-4]$/.test(e.key)) choose(Number(e.key) - 1);
+    if (e.code === 'Escape' && document.body.dataset.screen === 'menu' && !net && !e.defaultPrevented && !document.querySelector('dialog[open]')) return toTitle();
+    if (e.repeat || !game) return;
+    if (e.target instanceof HTMLButtonElement && (e.code === 'Space' || e.code === 'Enter')) return; // that presses the button
+    const action = shell.key(e);
+    if (!action) return;
+    e.preventDefault();
+    if (action === 'roll') roll(); else choose(Number(action.slice(-1)) - 1);
   });
 
   // ---- frame loop ----
@@ -422,10 +499,10 @@ async function boot(): Promise<void> {
     const dt = Math.min(0.25, (now - last) / 1000);
     last = now;
     time += dt;
-    clock.update(dt * 1000);
+    if (!paused || net) clock.update(dt * 1000);
     menu.tick(now);
     game?.tick(now);
-    game?.toys.flat().forEach((t) => t.update(dt));
+    if (!paused || net) game?.toys.flat().forEach((t) => t.update(dt));
     const waitedFor = net?.deadline && net.state && game && !net.waiting && game.movingSince === null && game.state.turn === net.state.turn ? game.state.turn : null;
     hud.clock(waitedFor, waitedFor === null ? 0 : (net!.deadline! - now) / ONLINE.turn);
     const secs = net?.deadline && game && game.state.turn === net.you && !net.waiting ? Math.ceil((net.deadline - now) / 1000) : null;
@@ -465,8 +542,9 @@ async function boot(): Promise<void> {
     b.hidden = false;
     b.onclick = () => { b.hidden = true; join(mine.code); };
   }
+  void shell.start({ menu: !linked }); // an invite goes straight to the room
 
-  if (query.has('test')) Object.assign(window, { wingmates: { w, save, stage, clock, query, hud, menu, purse, sounds, get game() { return game; }, get net() { return net; }, start: startLocal } });
+  if (query.has('test')) Object.assign(window, { wingmates: { w, save, stage, clock, query, hud, menu, purse, sounds, shell, get game() { return game; }, get net() { return net; }, start: startLocal } });
   if (auto && query.has('go')) void startLocal();
 }
 
@@ -477,5 +555,6 @@ function landing(state: GameState, seat: Seat, plane: number): number {
 
 boot().catch((e: unknown) => {
   console.error(e);
+  shell?.fail();
   fail(w().no3d);
 });

@@ -9,10 +9,13 @@ const { version } = JSON.parse(readFileSync(here('package.json'), 'utf8')) as { 
 let hash = 'nogit';
 try { hash = execSync('git rev-parse --short HEAD', { cwd: here('.') }).toString().trim(); } catch { /* built from a source archive */ }
 
+const label = `v${version} (${hash})`;
+
 export default defineConfig({
+  plugins: [{ name: 'version', transformIndexHtml: (html) => html.replaceAll('%VERSION%', label) }], // for the startup splash
   root: here('client'),
   base: './', // relative, so the itch.io embed works from any path
-  define: { __VERSION__: JSON.stringify(`v${version} (${hash})`) },
+  define: { __VERSION__: JSON.stringify(label) },
   server: { port: 8797, strictPort: true, host: '127.0.0.1', fs: { allow: [here('.')] },
     proxy: { '/api': { target: 'http://127.0.0.1:8787', ws: true } } }, // npm run dev:server
   build: { outDir: here('dist'), emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 900 },
