@@ -95,7 +95,7 @@ Characters are addressed by slot (`char_a` to `char_d`), so a design can be swap
 Playtest tuning lives in one file, `shared/timing.ts`: every animation length, camera angle and online time limit. The server paces games with it too, so deploy after changing it.
 Test hooks: `?auto` lets a bot play your seat, `?speed=10` hurries, `?seed=39` fixes the dice.
 
-The game has its own felt-and-paper look rather than the Unified UI (it's a `themed` repo in tbj-brand).
+The game has its own felt-and-paper look rather than the Unified UI (it's a `themed` repo in thebooleanjulian-brand).
 
 **How online play works.** Each room is one Durable Object. It rolls the dice, checks every move and sends out each step with a
 checksum; browsers replay the step with the same rules engine and ask for a fresh copy if the checksum differs. A player is known

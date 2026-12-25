@@ -83,4 +83,4 @@
 - [x] First release target: web (GDD 8.4)
 - [ ] Check that "Wingmates" is free to use as a game title before a public release
 - [ ] Connect Workers Builds once `main` exists; until then deploy with `npm run deploy`
-- [ ] Merge `feature/register-wingmates` in tbj-brand
+- [ ] Merge `feature/register-wingmates` in thebooleanjulian-brand (was tbj-brand)
