@@ -115,7 +115,7 @@ Quests and achievements are listed in `shared/goals.ts`, with their pay; add one
 Dependencies: Three.js for rendering and `postgres` to reach the database; Vite, TypeScript and Wrangler for development. Characters, planes and board are original,
 built in code with AI assistance (Claude).
 
-<!-- tbj:license:start · managed by tbj-brand — edits inside are overwritten -->
+<!-- tbj:license:start · managed by thebooleanjulian-brand — edits inside are overwritten -->
 ## License
 
 This project is dual licensed.
